@@ -49,3 +49,5 @@ Nesta primeira versão optou-se por JavaScript, CSS e HTML sem frameworks ou bib
 Ao adicionar autenticação e sincronização, migrar a persistência para uma API/banco com validação e autenticação, mantendo exportação JSON como mecanismo de portabilidade.
 
 - V7.0: filtros de resultados e integração APITCG implementados; ativação e homologação pendentes. Weiss Schwarz manual até fonte adequada.
+
+- V7.1: imagens personalizadas implementadas; homologação visual pendente.

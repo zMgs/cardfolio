@@ -44,3 +44,12 @@ Arraste entre páginas: mantenha a carta sobre uma seta por 650 ms. Soltar duran
 ## V7.0 — Catálogos e filtros
 
 Configure `APITCG_API_KEY` em Vercel > Project > Settings > Environment Variables (Production), e faça redeploy. Chave gratuita em https://apitcg.com/register. Não coloque a chave no GitHub. Os novos catálogos usam `/api/catalog-search`; Weiss Schwarz permanece manual. Dragon Ball Masters e Fusion World são separados. Os filtros de coleção e número operam sobre os resultados retornados (até 100 na API nova); não são uma busca global. Idioma desconhecido não é presumido inglês. Pokémon consulta o idioma selecionado ou inglês por padrão. A chave e as chamadas reais ainda precisam ser validadas. A API tem limite gratuito de 1000 consultas/mês compartilhadas; monitore o uso antes de divulgar o site. Documentação: https://docs.apitcg.com/.
+
+### V7.0.2
+Normalização de imagens Digimon e fallback por código para arte base quando ausente. Variantes sem URL não são inferidas. Validação externa pendente.
+
+### V7.0.3
+Digimon: endpoint documentado e identificador id; imagem padrão Bandai por código. Cartas antigas sem código exigem identificação manual.
+
+## V7.1
+Upload JPG/PNG/WebP até 10 MB, compressão JPEG local, substituição por URL e restauração da imagem original. Imagens integram o backup JSON. Limite de armazenamento local permanece.

@@ -35,7 +35,7 @@ const ICONS = {
 function svg(name) { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.sparkles}</svg>`; }
 function iconize(scope=document) { scope.querySelectorAll('[data-icon]').forEach(node=>{ node.innerHTML=svg(node.dataset.icon); }); }
 function esc(value='') { return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
-function safeUrl(value='') { const s=String(value || '').trim(); return /^https:\/\/[^\s<>"']+$/i.test(s) ? s : ''; }
+function safeUrl(value='') { const s=String(value || '').trim(); return /^https:\/\/[^\s<>"']+$/i.test(s) || (s.length<=180000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(s)) ? s : ''; }
 function uid() { return (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`); }
 const currency = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 let fx=Number(localStorage.getItem("cardfolio-fx"))||0;
@@ -56,7 +56,7 @@ function digimonBaseImage(number){const code=String(number||'').trim().toUpperCa
 function digimonImage(raw){return safeUrl(raw.imageLarge)||safeUrl(raw.imageSmall)||digimonBaseImage(raw.collectorNumber);}
 function cleanCard(raw) {
   if(!raw || typeof raw!=='object' || !raw.name) return null;
-  return {id:String(raw.id||uid()).slice(0,100),name:String(raw.name).slice(0,120),game:String(raw.game||'Outro TCG').slice(0,60),setName:String(raw.setName||'Não informada').slice(0,110),setCode:String(raw.setCode||'').slice(0,20),collectorNumber:String(raw.collectorNumber||'—').slice(0,40),rarity:String(raw.rarity||'Não informada').slice(0,50),priceBrl:raw.priceBrl!=null&&raw.priceBrl!==''&&Number.isFinite(Number(raw.priceBrl))&&Number(raw.priceBrl)>=0?Number(raw.priceBrl):null,priceUsd:raw.priceUsd===null || raw.priceUsd==='' || raw.priceUsd===undefined?null:(Number.isFinite(Number(raw.priceUsd))&&Number(raw.priceUsd)>=0?Number(raw.priceUsd):null),imageSmall:raw.game==='Digimon'?safeUrl(raw.imageSmall)||digimonImage(raw):safeUrl(raw.imageSmall),imageLarge:raw.game==='Digimon'?digimonImage(raw):safeUrl(raw.imageLarge),imageBack:safeUrl(raw.imageBack),scryfallUrl:safeUrl(raw.scryfallUrl),language:String(raw.language||'Inglês').slice(0,35),condition:String(raw.condition||'Não informada').slice(0,40),foil:!!raw.foil,demo:!!raw.demo,gradient:/^#[0-9a-fA-F]{6}$/.test(String(raw.gradient))?raw.gradient:'#6251a0',recordedAt:String(raw.recordedAt||'').slice(0,40)};
+  return {id:String(raw.id||uid()).slice(0,100),name:String(raw.name).slice(0,120),game:String(raw.game||'Outro TCG').slice(0,60),setName:String(raw.setName||'Não informada').slice(0,110),setCode:String(raw.setCode||'').slice(0,20),collectorNumber:String(raw.collectorNumber||'—').slice(0,40),rarity:String(raw.rarity||'Não informada').slice(0,50),priceBrl:raw.priceBrl!=null&&raw.priceBrl!==''&&Number.isFinite(Number(raw.priceBrl))&&Number(raw.priceBrl)>=0?Number(raw.priceBrl):null,priceUsd:raw.priceUsd===null || raw.priceUsd==='' || raw.priceUsd===undefined?null:(Number.isFinite(Number(raw.priceUsd))&&Number(raw.priceUsd)>=0?Number(raw.priceUsd):null),imageSmall:raw.game==='Digimon'?safeUrl(raw.imageSmall)||digimonImage(raw):safeUrl(raw.imageSmall),imageLarge:raw.game==='Digimon'?digimonImage(raw):safeUrl(raw.imageLarge),originalArt:raw.originalArt?{small:safeUrl(raw.originalArt.small),large:safeUrl(raw.originalArt.large)}:null,imageBack:safeUrl(raw.imageBack),scryfallUrl:safeUrl(raw.scryfallUrl),language:String(raw.language||'Inglês').slice(0,35),condition:String(raw.condition||'Não informada').slice(0,40),foil:!!raw.foil,demo:!!raw.demo,gradient:/^#[0-9a-fA-F]{6}$/.test(String(raw.gradient))?raw.gradient:'#6251a0',recordedAt:String(raw.recordedAt||'').slice(0,40)};
 }
 function cleanLibrary(raw) {
   if(!raw || !Array.isArray(raw.binders) || raw.binders.length<1 || raw.binders.length>50) throw Error('O backup precisa ter entre 1 e 50 fichários.');
@@ -83,7 +83,7 @@ let lastSearchTime=0;
 let searchAbort=null;
 const $=id=>document.getElementById(id);
 function activeBinder() { return state.binders.find(b=>b.id===state.activeBinderId)||state.binders[0]; }
-function persist(){ try {localStorage.setItem(STORAGE_KEY,JSON.stringify(state));} catch(e){ toast('Armazenamento cheio. Exporte um backup JSON.','error');} }
+function persist(){ try {localStorage.setItem(STORAGE_KEY,JSON.stringify(state));return true;} catch(e){ toast('Armazenamento cheio. Exporte um backup JSON.','error');return false;} }
 function toast(message,type='success') { const n=document.createElement('div'); n.className=`toast ${type==='error'?'error':''}`; n.innerHTML=`${svg(type==='error'?'x':'check')}<span>${esc(message)}</span>`; $('toastStack').appendChild(n); setTimeout(()=>n.remove(),3500); }
 function hex(v){return /^#[0-9a-f]{6}$/i.test(v||'')?v:'';}
 function coverImage(v){return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v||'')&&v.length<500000?v:'';}
@@ -128,7 +128,7 @@ function addPages(){if(animating)return;activeBinder().slots.push(...blankSlots(
 function showModal(id){hidePreview();$(id).showModal();}
 function closeModal(id){const d=$(id);if(d.open)d.close();}
 function chooseSlot(index){const b=activeBinder();if(animating || index<0||index>=b.slots.length)return;if(b.slots[index]){activeDetailSlot=index;detailBack=false;renderDetails();showModal('detailsDialog');}else openAdd(index);}
-function openAdd(slot=null){targetSlot=slot;switchTab('search');$('searchInput').value='';searchResults=[];$('searchResults').innerHTML=emptySearch('Encontre a edição certa','Digite pelo menos 3 caracteres. Você poderá escolher a coleção e a impressão exatas.');$('manualForm').reset();$('addTargetHint').textContent=slot===null?'A carta será colocada no próximo espaço livre.':`Adicionar no espaço ${String(slot+1).padStart(3,'0')}.`;showModal('addDialog');setTimeout(()=>$('searchInput').focus(),40);}
+function openAdd(slot=null){targetSlot=slot;switchTab('search');$('searchInput').value='';searchResults=[];$('searchResults').innerHTML=emptySearch('Encontre a edição certa','Digite pelo menos 3 caracteres. Você poderá escolher a coleção e a impressão exatas.');$('manualForm').reset();resetArt('manual');$('addTargetHint').textContent=slot===null?'A carta será colocada no próximo espaço livre.':`Adicionar no espaço ${String(slot+1).padStart(3,'0')}.`;showModal('addDialog');setTimeout(()=>$('searchInput').focus(),40);}
 function switchTab(tab){const search=tab==='search';$('searchTab').classList.toggle('active',search);$('manualTab').classList.toggle('active',!search);$('searchTab').setAttribute('aria-selected',String(search));$('manualTab').setAttribute('aria-selected',String(!search));$('searchPanel').classList.toggle('is-hidden',!search);$('manualForm').classList.toggle('is-hidden',search);}
 function emptySearch(title,desc){return `<div class="search-empty">${svg('sparkles')}<strong>${esc(title)}</strong><p>${esc(desc)}</p></div>`;}
 function normalizeScryfall(card){
@@ -192,7 +192,7 @@ function slotToFill(){
 }
 function addCard(card){
   const b=activeBinder(),slot=slotToFill();
-  b.slots[slot]=card;spreadIndex=Math.floor(slot/18);persist();closeModal('addDialog');render();toast(`${card.name} adicionada ao fichário.`);
+  const previous=b.slots[slot];b.slots[slot]=card;if(!persist()){b.slots[slot]=previous;return;}spreadIndex=Math.floor(slot/18);closeModal('addDialog');render();toast(`${card.name} adicionada ao fichário.`);
 }
 function showPreview(card,x,y){
   if(window.matchMedia('(max-width: 720px)').matches || [...document.querySelectorAll('dialog')].some(d=>d.open))return;
@@ -209,7 +209,7 @@ function renderDetails(){
   const fields=[['TCG',card.game],['Coleção',card.setName],['Número',card.collectorNumber],['Raridade',card.rarity],['Estado de Conservação',card.condition],['Idioma',card.language],['Acabamento',card.foil?'Foil':'Normal'],['Espaço no fichário',String(activeDetailSlot+1).padStart(3,'0')]];
   $('detailsContent').innerHTML=`<div class="details-layout"><div class="details-art">${img?`<img src="${esc(img)}" alt="${esc(card.name)}" onerror="this.style.display='none';this.nextElementSibling?.classList.remove('is-hidden')">`:''}<div class="card-fallback ${img?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6552a0')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Prévia ilustrativa':card.game)}</span></div></div><div class="details-data"><div class="details-data-top"><div><div class="modal-eyebrow">FICHA DA CARTA</div><h2 id="detailsDialogTitle">${esc(card.name)}</h2><p class="details-sub">${esc(card.setName||'Sem coleção')}</p></div><button class="close-button" data-close="detailsDialog" aria-label="Fechar">${svg('x')}</button></div><div class="detail-price"><small>${card.priceBrl!=null?'PREÇO INFORMADO · BRL':'REFERÊNCIA CONVERTIDA · BRL'}</small><strong>${esc(card.demo?'Demonstração':price(brl(card)))}</strong></div><div class="detail-grid">${fields.map(([label,value])=>`<div class="detail-field"><small>${esc(label)}</small><strong>${esc(value||'Não informado')}</strong></div>`).join('')}</div><div class="detail-actions"><button class="button button-primary" id="editCardButton">${svg('pencil')} Editar</button>${card.imageBack?`<button class="button button-ghost" id="flipCardFace">${svg('refresh-cw')} Virar</button>`:''}<button class="button button-danger" id="removeCardButton">${svg('trash')} Remover</button></div><div class="details-source">${source}</div></div></div>`;
 }
-function startEdit(){const c=activeBinder().slots[activeDetailSlot];if(!c)return;const f=$('editForm');for(const name of ['name','setName','collectorNumber','rarity','priceBrl','condition','language','imageLarge']){const node=f.elements.namedItem(name);if(node)node.value=(name==='condition'?({'Lightly Played (LP)':'Slightly Played (SP)','Damaged':'Damaged (DMG)'}[c[name]]||c[name]):c[name])??'';}f.elements.namedItem('foil').checked=!!c.foil;closeModal('detailsDialog');showModal('editDialog');}
+function startEdit(){const c=activeBinder().slots[activeDetailSlot];if(!c)return;const f=$('editForm');for(const name of ['name','setName','collectorNumber','rarity','priceBrl','condition','language','imageLarge']){const node=f.elements.namedItem(name);if(node)node.value=(name==='condition'?({'Lightly Played (LP)':'Slightly Played (SP)','Damaged':'Damaged (DMG)'}[c[name]]||c[name]):c[name])??'';}f.elements.namedItem('foil').checked=!!c.foil;resetArt('edit',c);f.elements.namedItem('imageLarge').value='';closeModal('detailsDialog');showModal('editDialog');}
 function openBinder(mode){
   binderMode=mode;const b=activeBinder();pendingBinderColor=mode==='edit'?b.color:'violet';
   $('binderDialogTitle').textContent=mode==='edit'?'Editar fichário':'Novo fichário';
@@ -232,6 +232,13 @@ async function importBackup(file){
     state=restored;spreadIndex=0;persist();render();toast('Coleção importada com sucesso.');
   }catch(err){toast(`Não foi possível importar: ${err.message}`,'error');}finally{$('importFileInput').value='';}
 }
+
+const artDraft={manual:null,edit:null};
+function resetArt(mode,card=null){artDraft[mode]=null;$(mode+'ArtFile').value='';$(mode+'ArtPreview').src=card?.imageLarge||card?.imageSmall||'';$(mode+'ArtPreview').hidden=!card?.imageLarge&&!card?.imageSmall;}
+function setArtDraft(mode,value){artDraft[mode]=value;const p=$(mode+'ArtPreview');p.src=value||'';p.hidden=!value;}
+async function compressCardArt(file){if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10000000)throw Error('Use JPG, PNG ou WebP de até 10 MB.');const url=URL.createObjectURL(file);try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url;});const canvas=document.createElement('canvas');for(const size of [700,550,400]){const scale=Math.min(1,size/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);for(const q of [.85,.7,.55]){const data=safeUrl(canvas.toDataURL('image/jpeg',q));if(data)return data;}}throw Error('Imagem muito grande.');}finally{URL.revokeObjectURL(url);}}
+function applyCardArt(c,value,restore=false){if(restore){if(c.originalArt){c.imageSmall=c.originalArt.small;c.imageLarge=c.originalArt.large;c.originalArt=null;}return;}if(!c.originalArt)c.originalArt={small:c.imageSmall||'',large:c.imageLarge||''};c.imageSmall=c.imageLarge=value;}
+
 function setupEvents(){
  $('customColor').addEventListener('change',e=>{activeBinder().customColor=hex(e.target.value);persist();render();});
  $('fxRate').addEventListener('change',e=>{fx=Math.max(0,Number(e.target.value)||0);localStorage.setItem('cardfolio-fx',String(fx));render();});
@@ -280,10 +287,12 @@ function setupEvents(){
   $('catalogGame').addEventListener('change',()=>searchDebounced($('searchInput').value));
   $('searchInput').addEventListener('input',e=>searchDebounced(e.target.value));
   $('searchResults').addEventListener('click',e=>{const node=e.target.closest('[data-result]');if(node&&searchResults[Number(node.dataset.result)])addCard(searchResults[Number(node.dataset.result)].normalized||normalizeScryfall(searchResults[Number(node.dataset.result)]));});
-  $('manualForm').addEventListener('submit',e=>{
+  for(const mode of ['manual','edit']){$(mode+'ArtFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;const form=$(mode+'Form'),submit=form.querySelector('button[type=submit]');if(submit)submit.disabled=true;try{setArtDraft(mode,await compressCardArt(file));form.elements.namedItem('imageLarge').value='';}catch(err){toast(err.message||'Imagem inválida.','error');}finally{if(submit)submit.disabled=false;}});}
+ $('restoreArt').addEventListener('click',()=>{const c=activeBinder().slots[activeDetailSlot];if(!c?.originalArt){toast('Não há imagem original registrada.','error');return;}setArtDraft('edit',c.originalArt.large||c.originalArt.small);artDraft.edit='restore';$('editForm').elements.namedItem('imageLarge').value='';});
+ $('manualForm').addEventListener('submit',e=>{
     e.preventDefault();const data=new FormData(e.target);const raw=Object.fromEntries(data.entries());
     if(raw.imageLarge && !safeUrl(raw.imageLarge)){toast('Use uma URL de imagem com HTTPS.','error');return;}
-    const c=cleanCard({...raw,id:uid(),imageSmall:raw.imageLarge,priceBrl:raw.priceBrl||null,language:raw.language||'Não informado',condition:raw.condition||'Não informada',gradient:COLORS[activeBinder().color].tone});
+    raw.imageLarge=raw.imageLarge||artDraft.manual||'';const c=cleanCard({...raw,id:uid(),imageSmall:raw.imageLarge,priceBrl:raw.priceBrl||null,language:raw.language||'Não informado',condition:raw.condition||'Não informada',gradient:COLORS[activeBinder().color].tone});
     if(!c){toast('Informe o nome da carta.','error');return;}addCard(c);
   });
   $('detailsContent').addEventListener('click',e=>{
@@ -297,12 +306,12 @@ function setupEvents(){
   $('editForm').addEventListener('submit',e=>{
     e.preventDefault();const c=activeBinder().slots[activeDetailSlot];if(!c)return;const data=new FormData(e.target),next=Object.fromEntries(data.entries());
     if(next.imageLarge && !safeUrl(next.imageLarge)){toast('Use uma URL de imagem com HTTPS.','error');return;}
-    for(const field of ['name','setName','collectorNumber','condition','language'])c[field]=String(next[field]||'').trim();
+    const previous={...c};for(const field of ['name','setName','collectorNumber','condition','language'])c[field]=String(next[field]||'').trim();
     c.priceBrl=next.priceBrl!==''&&next.priceBrl!==undefined?Number(next.priceBrl):null;
     c.foil=data.has('foil');
-    if(next.imageLarge!==c.imageLarge){c.imageLarge=safeUrl(next.imageLarge);c.imageSmall=c.imageLarge;}
+    if(next.imageLarge)applyCardArt(c,safeUrl(next.imageLarge));else if(artDraft.edit==='restore')applyCardArt(c,'',true);else if(artDraft.edit)applyCardArt(c,artDraft.edit);
     if(c.demo && (c.imageLarge||c.setName!=='Carta ilustrativa · Demonstração'))c.demo=false;
-    persist();closeModal('editDialog');render();toast('Informações atualizadas.');
+    if(!persist()){Object.assign(c,previous);return;}closeModal('editDialog');render();toast('Informações atualizadas.');
   });
   document.addEventListener('keydown',e=>{
     if([...document.querySelectorAll('dialog')].some(d=>d.open))return;
