@@ -52,9 +52,11 @@ function starterState() {
     {id:'binder-main',name:'Minha coleção',color:'emerald',slots:blankSlots()}
   ]};
 }
+function digimonBaseImage(number){const code=String(number||'').trim().toUpperCase();return /^(?:BT|EX|ST|RB|LM|P)[0-9]*-[0-9]{2,4}$/.test(code)?'https://world.digimoncard.com/images/cardlist/card/'+code+'.png':'';}
+function digimonImage(raw){return safeUrl(raw.imageLarge)||safeUrl(raw.imageSmall)||digimonBaseImage(raw.collectorNumber);}
 function cleanCard(raw) {
   if(!raw || typeof raw!=='object' || !raw.name) return null;
-  return {id:String(raw.id||uid()).slice(0,100),name:String(raw.name).slice(0,120),game:String(raw.game||'Outro TCG').slice(0,60),setName:String(raw.setName||'Não informada').slice(0,110),setCode:String(raw.setCode||'').slice(0,20),collectorNumber:String(raw.collectorNumber||'—').slice(0,40),rarity:String(raw.rarity||'Não informada').slice(0,50),priceBrl:raw.priceBrl!=null&&raw.priceBrl!==''&&Number.isFinite(Number(raw.priceBrl))&&Number(raw.priceBrl)>=0?Number(raw.priceBrl):null,priceUsd:raw.priceUsd===null || raw.priceUsd==='' || raw.priceUsd===undefined?null:(Number.isFinite(Number(raw.priceUsd))&&Number(raw.priceUsd)>=0?Number(raw.priceUsd):null),imageSmall:safeUrl(raw.imageSmall),imageLarge:safeUrl(raw.imageLarge),imageBack:safeUrl(raw.imageBack),scryfallUrl:safeUrl(raw.scryfallUrl),language:String(raw.language||'Inglês').slice(0,35),condition:String(raw.condition||'Não informada').slice(0,40),foil:!!raw.foil,demo:!!raw.demo,gradient:/^#[0-9a-fA-F]{6}$/.test(String(raw.gradient))?raw.gradient:'#6251a0',recordedAt:String(raw.recordedAt||'').slice(0,40)};
+  return {id:String(raw.id||uid()).slice(0,100),name:String(raw.name).slice(0,120),game:String(raw.game||'Outro TCG').slice(0,60),setName:String(raw.setName||'Não informada').slice(0,110),setCode:String(raw.setCode||'').slice(0,20),collectorNumber:String(raw.collectorNumber||'—').slice(0,40),rarity:String(raw.rarity||'Não informada').slice(0,50),priceBrl:raw.priceBrl!=null&&raw.priceBrl!==''&&Number.isFinite(Number(raw.priceBrl))&&Number(raw.priceBrl)>=0?Number(raw.priceBrl):null,priceUsd:raw.priceUsd===null || raw.priceUsd==='' || raw.priceUsd===undefined?null:(Number.isFinite(Number(raw.priceUsd))&&Number(raw.priceUsd)>=0?Number(raw.priceUsd):null),imageSmall:raw.game==='Digimon'?safeUrl(raw.imageSmall)||digimonImage(raw):safeUrl(raw.imageSmall),imageLarge:raw.game==='Digimon'?digimonImage(raw):safeUrl(raw.imageLarge),imageBack:safeUrl(raw.imageBack),scryfallUrl:safeUrl(raw.scryfallUrl),language:String(raw.language||'Inglês').slice(0,35),condition:String(raw.condition||'Não informada').slice(0,40),foil:!!raw.foil,demo:!!raw.demo,gradient:/^#[0-9a-fA-F]{6}$/.test(String(raw.gradient))?raw.gradient:'#6251a0',recordedAt:String(raw.recordedAt||'').slice(0,40)};
 }
 function cleanLibrary(raw) {
   if(!raw || !Array.isArray(raw.binders) || raw.binders.length<1 || raw.binders.length>50) throw Error('O backup precisa ter entre 1 e 50 fichários.');
@@ -165,7 +167,7 @@ async function performSearch(query){
     if(game!=='magic'){
       const rows=await window.multiSearch(game,query,controller.signal,$('filterLanguage').value);
       if(controller.signal.aborted||$('catalogGame').value!==game)return;
-      searchResults=rows.map(c=>({name:c.name,set_name:c.setName,collector_number:c.collectorNumber,rarity:c.rarity,image_uris:{small:c.imageSmall},normalized:cleanCard(c)}));renderSearchResults();return;
+      searchResults=rows.map(c=>({name:c.name,set_name:c.setName,collector_number:c.collectorNumber,rarity:c.rarity,image_uris:{small:cleanCard(c).imageSmall},normalized:cleanCard(c)}));renderSearchResults();return;
     }
     const searchTerm=`name:"${query.replace(/["\\]/g,'').slice(0,80)}" game:paper ${$('filterLanguage').value && $('filterLanguage').value!=='unknown'?'lang:'+$('filterLanguage').value:'include:multilingual'}`;
     const url=`https://api.scryfall.com/cards/search?q=${encodeURIComponent(searchTerm)}&unique=prints&order=released&dir=desc`;
