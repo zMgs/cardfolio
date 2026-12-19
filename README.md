@@ -24,3 +24,23 @@ Sintaxe JavaScript e smoke test legado passaram. Ambiente sem acesso à rede npm
 - A folha animada usa integração incremental por coluna, alinhamento dos extremos e separação de profundidade das folhas inferiores.
 - Imagens tentam URL original, alternativa de resolução/formato e, em HTTPS, relay restrito a hosts de catálogos conhecidos. O relay não aceita redirecionamentos nem arquivos acima de 5 MB. Cartas sem imagem no catálogo continuam com placeholder.
 - Testes locais: sintaxe JS e smoke test de gerenciamento. WebGL e APIs externas não foram validados em navegador. Teste especialmente Luffy e as duas edições de Turtwig após publicar.
+
+## V6.2
+Corrige profundidade das folhas durante a virada: página parada permanece na posição original; folha inferior e móvel ficam acima do revestimento. Catálogo Pokémon tolera falha individual de detalhes. Imagens ausentes continuam sem substituição por outra edição. Validação WebGL pendente.
+
+## V6.3
+- Virada mantém comprimento da malha e reutiliza folhas/texturas no final.
+- Arraste visual com prévia da carta e destaque do destino.
+- Validação WebGL em produção pendente.
+
+V6.5: atualização de texturas sem reconstruir o modelo durante movimentação; atualização da matriz da câmera antes do raycast; versões explícitas dos scripts. Validação WebGL pendente.
+
+## V6.6
+Corrige raycasting recursivo sobre marcadores de arraste; remove marcadores antes de identificar destino. Teste simulado: node tests/picking.js. Validação WebGL pendente.
+
+### V6.7
+Arraste entre páginas: mantenha a carta sobre uma seta por 650 ms. Soltar durante a virada cancela a movimentação.
+
+## V7.0 — Catálogos e filtros
+
+Configure `APITCG_API_KEY` em Vercel > Project > Settings > Environment Variables (Production), e faça redeploy. Chave gratuita em https://apitcg.com/register. Não coloque a chave no GitHub. Os novos catálogos usam `/api/catalog-search`; Weiss Schwarz permanece manual. Dragon Ball Masters e Fusion World são separados. Os filtros de coleção e número operam sobre os resultados retornados (até 100 na API nova); não são uma busca global. Idioma desconhecido não é presumido inglês. Pokémon consulta o idioma selecionado ou inglês por padrão. A chave e as chamadas reais ainda precisam ser validadas. A API tem limite gratuito de 1000 consultas/mês compartilhadas; monitore o uso antes de divulgar o site. Documentação: https://docs.apitcg.com/.

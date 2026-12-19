@@ -133,13 +133,16 @@ function normalizeScryfall(card){
   const first=card.card_faces?.[0]?.image_uris||{};
   const second=card.card_faces?.[1]?.image_uris||{};
   const images=card.image_uris||first;
-  return cleanCard({id:uid(),name:card.name,game:'Magic: The Gathering',setName:card.set_name,setCode:card.set,collectorNumber:card.collector_number,rarity:({common:'Comum',uncommon:'Incomum',rare:'Rara',mythic:'Mítica',special:'Especial',bonus:'Bônus'})[card.rarity]||card.rarity,priceUsd:card.prices?.usd||null,imageSmall:images.small||images.normal,imageLarge:images.large||images.normal||images.small,imageBack:second.large||second.normal||'',scryfallUrl:card.scryfall_uri,language:card.lang==='pt'?'Português':'Inglês',condition:'Não informada',foil:false,recordedAt:new Date().toISOString()});
+  return cleanCard({id:uid(),name:card.name,game:'Magic: The Gathering',setName:card.set_name,setCode:card.set,collectorNumber:card.collector_number,rarity:({common:'Comum',uncommon:'Incomum',rare:'Rara',mythic:'Mítica',special:'Especial',bonus:'Bônus'})[card.rarity]||card.rarity,priceUsd:card.prices?.usd||null,imageSmall:images.small||images.normal,imageLarge:images.large||images.normal||images.small,imageBack:second.large||second.normal||'',scryfallUrl:card.scryfall_uri,language:catalogLanguage(card.lang),condition:'Não informada',foil:false,recordedAt:new Date().toISOString()});
 }
+function catalogLanguage(code){return ({pt:'Português',en:'Inglês',ja:'Japonês',es:'Espanhol',fr:'Francês',de:'Alemão',it:'Italiano',ko:'Coreano',ru:'Russo',zhs:'Chinês simplificado',zht:'Chinês tradicional'})[code]||code||'Não informado';}
+function filteredResults(rows,set,num,lang){const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();const language=c=>c.normalized?.language||catalogLanguage(c.lang);const wanted=lang==='unknown'?'Não informado':catalogLanguage(lang);return rows.map((c,i)=>({c,i})).filter(({c})=>(!set||norm(c.set_name+' '+(c.set||c.normalized?.setCode||'')).includes(norm(set)))&&(!num||norm(c.collector_number).includes(norm(num)))&&(!lang||language(c)===wanted)).sort((a,b)=>{const rank=c=>language(c)==='Português'?0:language(c)==='Inglês'?1:2;return rank(a.c)-rank(b.c);});}
 function renderSearchResults(){
-  if(!searchResults.length){$('searchResults').innerHTML=emptySearch('Nenhuma impressão encontrada','Tente pesquisar outro nome ou cadastrar a carta manualmente.');return;}
-  $('searchResults').innerHTML=searchResults.map((c,i)=>{
+  const visible=filteredResults(searchResults,$('filterSet').value,$('filterNumber').value,$('filterLanguage').value);
+  if(!visible.length){$('searchResults').innerHTML=emptySearch('Nenhuma impressão encontrada','Tente pesquisar outro nome ou cadastrar a carta manualmente.');return;}
+  $('searchResults').innerHTML=visible.map(({c,i})=>{
     const images=c.image_uris||c.card_faces?.[0]?.image_uris||{};
-    return `<button class="result-item" data-result="${i}"><span class="result-img">${safeUrl(images.small)?`<img src="${esc(safeUrl(images.small))}" alt="" loading="lazy">`:svg('layers')}</span><span class="result-info"><strong>${esc(c.name)}</strong><small>${esc(c.set_name||'Sem coleção')} · #${esc(c.collector_number||'—')} · ${esc((c.rarity||'').toUpperCase())}</small></span><span class="result-price">${esc(price(brl({priceUsd:c.prices?.usd})))}</span></button>`;
+    return `<button class="result-item" data-result="${i}"><span class="result-img">${safeUrl(images.small)?`<img src="${esc(safeUrl(images.small))}" alt="" loading="lazy">`:svg('layers')}</span><span class="result-info"><strong>${esc(c.name)}</strong><small>${esc(c.set_name||'Sem coleção')} · #${esc(c.collector_number||'—')} · ${esc((c.rarity||'').toUpperCase())} · ${esc(c.normalized?.language||catalogLanguage(c.lang))}</small></span><span class="result-price">${esc(price(brl({priceUsd:c.prices?.usd})))}</span></button>`;
   }).join('');
 }
 function searchDebounced(query){
@@ -160,21 +163,21 @@ async function performSearch(query){
   try {
     const game=$('catalogGame').value;
     if(game!=='magic'){
-      const rows=await window.multiSearch(game,query,controller.signal);
+      const rows=await window.multiSearch(game,query,controller.signal,$('filterLanguage').value);
       if(controller.signal.aborted||$('catalogGame').value!==game)return;
       searchResults=rows.map(c=>({name:c.name,set_name:c.setName,collector_number:c.collectorNumber,rarity:c.rarity,image_uris:{small:c.imageSmall},normalized:cleanCard(c)}));renderSearchResults();return;
     }
-    const searchTerm=`name:"${query.replace(/["\\]/g,'').slice(0,80)}" game:paper`;
+    const searchTerm=`name:"${query.replace(/["\\]/g,'').slice(0,80)}" game:paper ${$('filterLanguage').value && $('filterLanguage').value!=='unknown'?'lang:'+$('filterLanguage').value:'include:multilingual'}`;
     const url=`https://api.scryfall.com/cards/search?q=${encodeURIComponent(searchTerm)}&unique=prints&order=released&dir=desc`;
     const response=await fetch(url,{headers:{Accept:'application/json'},signal:controller.signal});
     if(response.status===404){searchResults=[];renderSearchResults();return;}
     if(response.status===429)throw Error('Muitas consultas seguidas. Aguarde um pouco e tente novamente.');
     if(!response.ok)throw Error('Não foi possível consultar o catálogo (HTTP '+response.status+').');
     const data=await response.json();
-    if($('searchInput').value.trim()!==query)return;
-    searchResults=Array.isArray(data.data)?data.data.slice(0,24):[];
+    if(controller.signal.aborted||$('searchInput').value.trim()!==query)return;
+    searchResults=Array.isArray(data.data)?data.data.slice(0,100):[];
     renderSearchResults();
-  } catch(err){if(err.name==='AbortError')return;$('searchResults').innerHTML=emptySearch('Busca indisponível',err.message||'Verifique a conexão ou use o cadastro manual.');}
+  } catch(err){if(controller.signal.aborted||err.name==='AbortError')return;$('searchResults').innerHTML=emptySearch('Busca indisponível',err.message||'Verifique a conexão ou use o cadastro manual.');}
 }
 function slotToFill(){
   const b=activeBinder();
@@ -270,13 +273,15 @@ function setupEvents(){
   });
   $('searchTab').addEventListener('click',()=>switchTab('search'));
   $('manualTab').addEventListener('click',()=>switchTab('manual'));
+  for(const id of ['filterSet','filterNumber'])$(id).addEventListener('input',renderSearchResults);
+  $('filterLanguage').addEventListener('change',()=>searchDebounced($('searchInput').value));
   $('catalogGame').addEventListener('change',()=>searchDebounced($('searchInput').value));
   $('searchInput').addEventListener('input',e=>searchDebounced(e.target.value));
   $('searchResults').addEventListener('click',e=>{const node=e.target.closest('[data-result]');if(node&&searchResults[Number(node.dataset.result)])addCard(searchResults[Number(node.dataset.result)].normalized||normalizeScryfall(searchResults[Number(node.dataset.result)]));});
   $('manualForm').addEventListener('submit',e=>{
     e.preventDefault();const data=new FormData(e.target);const raw=Object.fromEntries(data.entries());
     if(raw.imageLarge && !safeUrl(raw.imageLarge)){toast('Use uma URL de imagem com HTTPS.','error');return;}
-    const c=cleanCard({...raw,id:uid(),imageSmall:raw.imageLarge,priceBrl:raw.priceBrl||null,language:'Português',condition:raw.condition||'Não informada',gradient:COLORS[activeBinder().color].tone});
+    const c=cleanCard({...raw,id:uid(),imageSmall:raw.imageLarge,priceBrl:raw.priceBrl||null,language:raw.language||'Não informado',condition:raw.condition||'Não informada',gradient:COLORS[activeBinder().color].tone});
     if(!c){toast('Informe o nome da carta.','error');return;}addCard(c);
   });
   $('detailsContent').addEventListener('click',e=>{

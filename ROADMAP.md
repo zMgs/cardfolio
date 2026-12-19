@@ -47,3 +47,5 @@ Uma experiência de colecionismo mais física e afetiva do que uma planilha: fic
 Nesta primeira versão optou-se por JavaScript, CSS e HTML sem frameworks ou bibliotecas para que o projeto seja facilmente executável, auditável e publicável como site estático. A integração do Scryfall ocorre diretamente do navegador, com busca por digitação e debounce para minimizar o tráfego.
 
 Ao adicionar autenticação e sincronização, migrar a persistência para uma API/banco com validação e autenticação, mantendo exportação JSON como mecanismo de portabilidade.
+
+- V7.0: filtros de resultados e integração APITCG implementados; ativação e homologação pendentes. Weiss Schwarz manual até fonte adequada.
