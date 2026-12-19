@@ -17,3 +17,10 @@ Magic (Scryfall), Pokémon (TCGdex), Yu-Gi-Oh! (YGOPRODeck), Digimon (digimoncar
 ## Validação
 
 Sintaxe JavaScript e smoke test legado passaram. Ambiente sem acesso à rede npm/CDN: Three.js e catálogos não puderam ser executados nesta sessão. A geometria e os gestos precisam de teste real em navegador. Se CDN falhar, a interface antiga permanece com navegação por setas sem animação. Exporte backup antes de migrar de domínio.
+
+## V6.1
+- Atualize todos os arquivos na raiz do repositório conectado à Vercel, inclusive `api/card-image.js` (preserve a pasta `api`). Não é necessário criar outro projeto.
+- A capa externa usa uma textura compartilhada com coordenadas UV repartidas entre as capas e a lombada. Imagens são recortadas proporcionalmente.
+- A folha animada usa integração incremental por coluna, alinhamento dos extremos e separação de profundidade das folhas inferiores.
+- Imagens tentam URL original, alternativa de resolução/formato e, em HTTPS, relay restrito a hosts de catálogos conhecidos. O relay não aceita redirecionamentos nem arquivos acima de 5 MB. Cartas sem imagem no catálogo continuam com placeholder.
+- Testes locais: sintaxe JS e smoke test de gerenciamento. WebGL e APIs externas não foram validados em navegador. Teste especialmente Luffy e as duas edições de Turtwig após publicar.
