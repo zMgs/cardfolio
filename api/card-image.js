@@ -1,5 +1,5 @@
 // Restricted image relay for catalogs that do not send CORS headers.
-const hosts = new Set(['tcgplayer-cdn.tcgplayer.com','product-images.tcgplayer.com','images.apitcg.com','optcgapi.com','www.optcgapi.com','assets.tcgdex.net','images.ygoprodeck.com','images.ygoprodeck.com','cards.scryfall.io','digimoncard.io','images.digimoncard.io','api.lorcana-api.com','lorcana-api.com','cdn.lorcana-api.com','en.onepiece-cardgame.com','www.onepiece-cardgame.com','onepiece-cardgame.com']);
+const hosts = new Set(['tcgplayer-cdn.tcgplayer.com','product-images.tcgplayer.com','images.apitcg.com','optcgapi.com','www.optcgapi.com','assets.tcgdex.net','images.ygoprodeck.com','images.ygoprodeck.com','cards.scryfall.io','world.digimoncard.com','digimoncard.io','images.digimoncard.io','api.lorcana-api.com','lorcana-api.com','cdn.lorcana-api.com','en.onepiece-cardgame.com','www.onepiece-cardgame.com','onepiece-cardgame.com']);
 module.exports=async function(req,res){
  if(req.method!=='GET')return res.status(405).end();
  let u;try{u=new URL(req.query.url);if(u.protocol!=='https:'||u.port||u.username||u.password||!hosts.has(u.hostname))throw Error();}catch{return res.status(400).end('Unsupported image host');}
