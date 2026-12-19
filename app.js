@@ -266,7 +266,7 @@ function setupEvents(){
     const node=e.target.closest('.pocket-slot');if(!node)return;e.preventDefault();document.querySelectorAll('.drag-over').forEach(n=>n.classList.remove('drag-over'));
     const from=Number(e.dataTransfer.getData('text/plain')),to=Number(node.dataset.slot),slots=activeBinder().slots;
     if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=slots.length||to>=slots.length||!slots[from]||from===to)return;
-    [slots[from],slots[to]]=[slots[to],slots[from]];persist();render();toast('Cartas reorganizadas.');
+    if(moveCard(from,to))toast('Cartas reorganizadas.');
   });
   $('searchTab').addEventListener('click',()=>switchTab('search'));
   $('manualTab').addEventListener('click',()=>switchTab('manual'));
@@ -306,6 +306,19 @@ function setupEvents(){
 }
 iconize();render();setupEvents();
 
+// A single transaction for both HTML and WebGL drag-and-drop.
+function moveCard(from,to){
+  const b=activeBinder(), slots=b.slots;
+  if(animating || !Number.isInteger(from) || !Number.isInteger(to) || from<0 || to<0 || from>=slots.length || to>=slots.length || from===to || !slots[from]) return false;
+  const source=slots[from], destination=slots[to] || null;
+  const updated=slots.slice();
+  updated[from]=destination;
+  updated[to]=source;
+  b.slots=updated;
+  activeDetailSlot=null;
+  persist();render();
+  return true;
+}
 let physicalTurn = d=>{if(spreadIndex+d>=0&&spreadIndex+d<activeBinder().slots.length/PER_SPREAD){spreadIndex+=d;render();}};
-window.cardfolio={binder:activeBinder,spread:()=>spreadIndex,select:chooseSlot,preview:showPreview,hide:hidePreview,render:()=>render(),move:(a,b)=>{const slots=activeBinder().slots;if(a!==b&&slots[a]){[slots[a],slots[b]]=[slots[b],slots[a]];persist();render();}},busy:v=>animating=v,commit:d=>{spreadIndex+=d;render();},attach:(refresh,turner)=>{const old=render;render=()=>{old();refresh();};physicalTurn=turner;render();}};
+window.cardfolio={binder:activeBinder,spread:()=>spreadIndex,select:chooseSlot,preview:showPreview,hide:hidePreview,render:()=>render(),move:moveCard,busy:v=>animating=v,commit:d=>{spreadIndex+=d;render();},attach:(refresh,turner)=>{const old=render;render=()=>{old();refresh();};physicalTurn=turner;render();}};
 $('scenePrev').onclick=()=>physicalTurn(-1);$('sceneNext').onclick=()=>physicalTurn(1);
