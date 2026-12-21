@@ -79,3 +79,6 @@ Vista 3D fixa em telas de até 720px ou ponteiro primário coarse; rolagem verti
 
 ### V8.1.3.5 — Responsive Binder
 Mobile: largura fluida, câmera enquadrada e setas abaixo do fichário. Desktop preservado. Homologação visual pendente.
+
+### V9.0.1 — Database Foundation
+V8.1.3.5 homologada (21/21); navegação inversa Wishlist confirmada pelo usuário. Fundação Supabase: tabela privada de snapshots JSON, RLS, revisão e diagnóstico Auth. Instalação e testes reais pendentes. Login, migração, sincronização e Storage ainda não implementados.

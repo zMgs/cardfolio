@@ -86,3 +86,6 @@ Vista 3D fixa em telas de até 720px ou ponteiro primário coarse; rolagem verti
 
 ### V8.1.3.5 — Responsive Binder
 Mobile: largura fluida, câmera enquadrada e setas abaixo do fichário. Desktop preservado. Homologação visual pendente.
+
+## V9.0.1 — Database Foundation
+Base opcional Supabase, sem login ou sincronização no frontend. Execute `supabase/001_library.sql` uma vez em um projeto novo. Configure `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` na Vercel (nunca uma chave secreta). Após redeploy, `/api/cloud-status` verifica apenas o endpoint Auth, não a tabela nem as políticas. O armazenamento local permanece intacto. A tabela guarda um snapshot JSON por usuário com RLS e revisão automática; migração, conflitos e imagens em Storage serão tratados em versões posteriores.
