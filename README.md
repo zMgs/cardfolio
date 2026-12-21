@@ -53,3 +53,6 @@ Digimon: endpoint documentado e identificador id; imagem padrão Bandai por cód
 
 ## V7.1
 Upload JPG/PNG/WebP até 10 MB, compressão JPEG local, substituição por URL e restauração da imagem original. Imagens integram o backup JSON. Limite de armazenamento local permanece.
+
+## V7.2 — Gestão da coleção
+Painel Minha coleção: estatísticas por escopo, busca interna, ordenação com prévia e desfazer na sessão. Cartas de demonstração excluídas dos valores.

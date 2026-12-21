@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const code=fs.readFileSync(require('node:path').join(__dirname,'../binder3d.js'),'utf8');
+const hit=code.slice(code.indexOf('function hit(e)'),code.indexOf('const ghost='));
+const page={visible:true,userData:{side:1,first:9}}, marker={userData:{}};
+const context={canvas:{getBoundingClientRect:()=>({left:0,right:100,top:0,bottom:100,width:100,height:100})},camera:{updateMatrixWorld(){}},root:{updateMatrixWorld(){}},pointer:{set(){}},pages:[page],ray:{setFromCamera(){},intersectObjects(objects,recursive=true){assert.equal(objects[0],page);return [{object:recursive?marker:page,uv:{x:.5,y:.5}}];}}};
+vm.createContext(context);vm.runInContext(hit,context);
+assert.equal(vm.runInContext('hit({clientX:50,clientY:50}).index',context),13);
+assert.equal(vm.runInContext('hit({clientX:101,clientY:50})',context),null);
+assert.match(code,/clearDrag\(\);const h=e.type==='pointerup'[^?]*\?hit\(e\):null/);
+console.log('OK: picking ignora marcadores filhos, destino válido e fora do canvas.');

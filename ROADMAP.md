@@ -51,3 +51,6 @@ Ao adicionar autenticação e sincronização, migrar a persistência para uma A
 - V7.0: filtros de resultados e integração APITCG implementados; ativação e homologação pendentes. Weiss Schwarz manual até fonte adequada.
 
 - V7.1: imagens personalizadas implementadas; homologação visual pendente.
+
+- V7.1: homologada.
+- V7.2: gestão da coleção implementada; homologação visual pendente.
