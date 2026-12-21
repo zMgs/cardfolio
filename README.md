@@ -59,3 +59,6 @@ Painel Minha coleção: estatísticas por escopo, busca interna, ordenação com
 
 ## V8.1 experimental — mercado brasileiro
 Consulta individual de Magic via API oficial [MYP Cards](https://mypcards.com), com confirmação manual da impressão. Menor oferta em BRL, média informativa, sem filtro de acabamento, idioma ou conservação. Prioridade: manual, nacional, internacional. Sem ofertas não significa zero. Token opcional `MYPCARDS_API_TOKEN` na Vercel (header X-Api-Token). Cache de cinco minutos e limite conservador por instância, não global. Widget oficial isolado em iframe, sujeito a validação real. Dados e vínculo persistidos no backup. API e widget ainda não testados ao vivo neste ambiente.
+
+### V8.1.1 — MYP Cards
+Consulta pelo servidor com tentativa direta opcional (depende de CORS e autorização do fornecedor). Vinculação manual por ID não importa preços; preserva a referência internacional ou manual. Widget oficial permanece isolado em iframe. Resultados exibem preços por idioma/acabamento quando fornecidos, mas a cotação vinculada continua geral da impressão. Token permanece exclusivamente no servidor. Integração real e widget exigem homologação.
