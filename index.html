@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="stylesheet" href="./styles.css" />
-    <script defer src="./catalog.js?v=7.0.2"></script><script defer src="./app.js?v=7.2"></script><script type="module" src="./binder3d.js?v=6.7"></script>
+    <script defer src="./catalog.js?v=7.0.2"></script><script defer src="./app.js?v=8.1"></script><script type="module" src="./binder3d.js?v=6.7"></script>
   <style>.collection-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}.collection-metric{background:#222638;border:1px solid #34394b;border-radius:10px;padding:12px;display:grid;gap:6px}.collection-metric small{color:#aab0c4}.collection-metric strong{font-size:20px}.collection-game{display:grid;gap:4px;margin:9px 0;font-size:12px}.collection-game progress{width:100%;accent-color:#9272d5}.collection-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#collectionPreview{max-height:180px;overflow:auto;font-size:12px;line-height:1.8}#collectionDialog h3{margin-top:24px}#collectionDialog button:disabled{opacity:.45;cursor:not-allowed}</style></head>
   <body>
     <div class="app-shell">
@@ -44,7 +44,7 @@
         <div class="metrics" aria-label="Resumo do fichário selecionado">
           <div class="metric"><span class="metric-icon purple" data-icon="layers"></span><div><span class="metric-label">Cartas neste fichário</span><strong id="metricCards">0 <small>cartas</small></strong></div></div>
           <div class="metric"><span class="metric-icon blue" data-icon="book-open"></span><div><span class="metric-label">Páginas disponíveis</span><strong id="metricPages">0 <small>páginas</small></strong></div></div>
-          <div class="metric"><span class="metric-icon green" data-icon="dollar"></span><div><span class="metric-label">Valor de referência</span><strong id="metricValue">R$ 0,00</strong></div></div>
+          <div class="metric"><span class="metric-icon green" data-icon="dollar"></span><div><span class="metric-label">Valor de referência</span><strong id="metricValue">R$ 0,00</strong><small id="mypMetricCredit"></small></div></div>
         </div>
 
         <div class="workspace-layout">
@@ -123,7 +123,7 @@
   <dialog class="modal" id="collectionDialog" aria-labelledby="collectionTitle">
 <div class="modal-top"><div><div class="modal-eyebrow">GERENCIAMENTO</div><h2 id="collectionTitle">Minha coleção</h2><p>Estatísticas, busca interna e organização.</p></div><button class="close-button" data-close="collectionDialog" aria-label="Fechar">×</button></div>
 <label class="field-group">Escopo das estatísticas e busca<select id="collectionScope"><option value="all">Todos os fichários</option><option value="current">Fichário atual</option></select></label>
-<div id="collectionStats" class="collection-grid"></div><p id="collectionOccupancy"></p><div id="collectionGames"></div>
+<p id="mypCollectionCredit"></p><div id="collectionStats" class="collection-grid"></div><p id="collectionOccupancy"></p><div id="collectionGames"></div>
 <h3>Buscar na coleção</h3><label class="field-group">Nome, TCG, edição ou número<input id="collectionQuery" placeholder="Ex.: Agumon"></label><p id="collectionCount" aria-live="polite"></p><div id="collectionResults" class="search-results"></div>
 <h3>Organizar fichário atual</h3><p id="collectionSortBinder"></p><div class="form-grid"><label class="field-group">Critério<select id="collectionSortKey"><option value="name">Nome</option><option value="price">Preço</option><option value="game">TCG</option><option value="setName">Coleção</option><option value="collectorNumber">Número</option><option value="rarity">Raridade (alfabética)</option><option value="condition">Conservação</option><option value="recordedAt">Data de cadastro</option></select></label><label class="field-group">Ordem<select id="collectionDirection"><option value="asc">Crescente / melhor primeiro</option><option value="desc">Decrescente / pior primeiro</option></select></label></div>
 <div class="collection-actions"><button class="button button-ghost" id="collectionPlan">Gerar prévia</button><button class="button button-primary" id="collectionApply" disabled>Aplicar</button><button class="button button-ghost" id="collectionUndo" disabled>Desfazer</button></div><div id="collectionPreview" aria-live="polite"></div><p>Desfazer disponível nesta sessão enquanto as posições não forem alteradas.</p></dialog>
