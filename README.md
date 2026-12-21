@@ -62,3 +62,6 @@ Consulta individual de Magic via API oficial [MYP Cards](https://mypcards.com), 
 
 ### V8.1.1 — MYP Cards
 Consulta pelo servidor com tentativa direta opcional (depende de CORS e autorização do fornecedor). Vinculação manual por ID não importa preços; preserva a referência internacional ou manual. Widget oficial permanece isolado em iframe. Resultados exibem preços por idioma/acabamento quando fornecidos, mas a cotação vinculada continua geral da impressão. Token permanece exclusivamente no servidor. Integração real e widget exigem homologação.
+
+### V8.1.2 — widget oficial
+Remove a consulta direta bloqueada por CORS e o iframe próprio. O script oficial é carregado sob demanda; a renderização e reabertura precisam de homologação real. O vínculo manual exige confirmação da impressão e não atribui preço. A API via Vercel continua pendente de autorização; dados fornecidos por [MYP Cards](https://mypcards.com).
