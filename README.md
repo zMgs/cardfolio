@@ -76,3 +76,7 @@ Custo de aquisição opcional em BRL, diferença estimada para cartas comparáve
 
 ### V8.1.3.2 — Compatibilidade com cartas demonstrativas
 Cartas de demonstração com preço manual ou custo de aquisição informado passam a ser registros da coleção, inclusive ao carregar backups antigos. Exemplos sem valores continuam excluídos das estatísticas. A edição e o número originais são preservados.
+
+
+### V8.1.3.3 — Ecosystem Integration
+Link externo para o TCG Wishlist Manager no cabeçalho, em nova aba, sem sincronização de dados. O destino é configurado no atributo `href` de `#wishlistLink` em `index.html`. Navegação inversa depende da atualização do projeto Wishlist.
