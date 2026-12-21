@@ -76,3 +76,6 @@ Link externo para o TCG Wishlist Manager no cabeçalho, em nova aba, sem sincron
 
 ### V8.1.3.4 — Mobile Experience
 Vista 3D fixa em telas de até 720px ou ponteiro primário coarse; rolagem vertical nativa, rotação desktop preservada. Gestos verticais podem cancelar arraste de cartas no celular; setas e toque continuam disponíveis. Homologação em dispositivo pendente.
+
+### V8.1.3.5 — Responsive Binder
+Mobile: largura fluida, câmera enquadrada e setas abaixo do fichário. Desktop preservado. Homologação visual pendente.
