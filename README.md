@@ -72,3 +72,7 @@ Remove a consulta direta bloqueada por CORS e o iframe próprio. O script oficia
 
 ### V8.1.3.1 — Collection Tools
 Custo de aquisição opcional em BRL, diferença estimada para cartas comparáveis, filtros por TCG, raridade, conservação, acabamento e faixa de preço, duplicatas por impressão/idioma/acabamento e CSV dos resultados reais (UTF-8, separador ponto e vírgula). Widget MYP Cards preservado; API automática ainda pendente.
+
+
+### V8.1.3.2 — Compatibilidade com cartas demonstrativas
+Cartas de demonstração com preço manual ou custo de aquisição informado passam a ser registros da coleção, inclusive ao carregar backups antigos. Exemplos sem valores continuam excluídos das estatísticas. A edição e o número originais são preservados.
