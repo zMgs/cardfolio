@@ -50,6 +50,14 @@ assert.equal(run(`collectionStats([{slots:[{name:'Zero',priceBrl:0,game:'X'},{na
 run(`$('collectionQuery').value='Carta Teste';collectionRender()`);
 assert.equal(run(`collectionJump(0)`),true);
 console.log('OK: estatísticas, busca, ordenação, aplicação e desfazer.');
+assert.equal(run(`cleanCard({name:'A',acquisitionBrl:0}).acquisitionBrl`),0);
+assert.equal(run(`cleanCard({name:'A',acquisitionBrl:''}).acquisitionBrl`),null);
+assert.equal(run(`acquisitionStats([{name:'A',acquisitionBrl:10,priceBrl:5},{name:'B',priceBrl:100}]).delta`),-5);
+assert.equal(run(`duplicateCounts([{slots:[{name:'A',game:'X',setName:'Y',collectorNumber:'1'},{name:'A',game:'X',setName:'Y',collectorNumber:'1'}]}]).values().next().value`),2);
+assert.equal(run(`filterCollection([{c:{game:'X',priceBrl:0}},{c:{game:'X'}}],{min:0},new Map()).length`),1);
+assert.equal(run(`csvCell('=1+1')`),`"'=1+1"`);
+assert.equal(run(`collectionCSV([{b:{name:'B'},i:0,c:{name:'A',priceBrl:5,acquisitionBrl:10}}]).includes('-5,00')`),true);
+console.log('OK: aquisição, duplicatas, filtros e CSV.');
 vm.runInContext('addPages()',context);
 assert.equal(vm.runInContext('activeBinder().slots.length',context),54);
 vm.runInContext('turn(1)',context);
