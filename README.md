@@ -80,3 +80,6 @@ Cartas de demonstração com preço manual ou custo de aquisição informado pas
 
 ### V8.1.3.3 — Ecosystem Integration
 Link externo para o TCG Wishlist Manager no cabeçalho, em nova aba, sem sincronização de dados. O destino é configurado no atributo `href` de `#wishlistLink` em `index.html`. Navegação inversa depende da atualização do projeto Wishlist.
+
+### V8.1.3.4 — Mobile Experience
+Vista 3D fixa em telas de até 720px ou ponteiro primário coarse; rolagem vertical nativa, rotação desktop preservada. Gestos verticais podem cancelar arraste de cartas no celular; setas e toque continuam disponíveis. Homologação em dispositivo pendente.
