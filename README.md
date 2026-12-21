@@ -68,3 +68,7 @@ Remove a consulta direta bloqueada por CORS e o iframe próprio. O script oficia
 
 
 - V8.1.3 Market Experience: widget automático nas fichas vinculadas, edição por ID ou URL oficial Magic, acesso ao marketplace e distinção entre cotação visual e valor calculado. API backend ainda pendente de autorização; homologação no navegador pendente.
+
+
+### V8.1.3.1 — Collection Tools
+Custo de aquisição opcional em BRL, diferença estimada para cartas comparáveis, filtros por TCG, raridade, conservação, acabamento e faixa de preço, duplicatas por impressão/idioma/acabamento e CSV dos resultados reais (UTF-8, separador ponto e vírgula). Widget MYP Cards preservado; API automática ainda pendente.
