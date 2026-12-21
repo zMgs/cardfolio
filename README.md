@@ -65,3 +65,6 @@ Consulta pelo servidor com tentativa direta opcional (depende de CORS e autoriza
 
 ### V8.1.2 — widget oficial
 Remove a consulta direta bloqueada por CORS e o iframe próprio. O script oficial é carregado sob demanda; a renderização e reabertura precisam de homologação real. O vínculo manual exige confirmação da impressão e não atribui preço. A API via Vercel continua pendente de autorização; dados fornecidos por [MYP Cards](https://mypcards.com).
+
+
+- V8.1.3 Market Experience: widget automático nas fichas vinculadas, edição por ID ou URL oficial Magic, acesso ao marketplace e distinção entre cotação visual e valor calculado. API backend ainda pendente de autorização; homologação no navegador pendente.

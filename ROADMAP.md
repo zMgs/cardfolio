@@ -58,3 +58,6 @@ Ao adicionar autenticação e sincronização, migrar a persistência para uma A
 - V7.2 homologada (21/21).
 - V8.1 experimental: consulta individual Magic, atribuição MYP Cards, vínculo confirmado e widget opcional. Homologação real pendente.
 - V8.2 multi-TCG; V8.3 atualização em lote e controle global de limites; V8.4 histórico.
+
+
+- V8.1.3 Market Experience: widget automático nas fichas vinculadas, edição por ID ou URL oficial Magic, acesso ao marketplace e distinção entre cotação visual e valor calculado. API backend ainda pendente de autorização; homologação no navegador pendente.
