@@ -67,3 +67,7 @@ setTimeout(()=>{
   console.log('Cor capturada:',vm.runInContext('activeBinder().color',context));
   process.exit(0);
 },910);
+
+assert.equal(run(`(()=>{const c=cleanCard({name:"Llanowar Elves",demo:true,priceBrl:15,acquisitionBrl:10});return !c.demo&&acquisitionStats([c]).delta===5&&acquisitionPanel(c).includes("5,00");})()`),true);
+assert.equal(run(`cleanCard({name:"Exemplo",demo:true}).demo`),true);
+assert.equal(run(`cleanCard({name:"Exemplo",demo:true,acquisitionBrl:0}).demo`),false);
