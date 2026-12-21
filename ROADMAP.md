@@ -54,3 +54,7 @@ Ao adicionar autenticação e sincronização, migrar a persistência para uma A
 
 - V7.1: homologada.
 - V7.2: gestão da coleção implementada; homologação visual pendente.
+
+- V7.2 homologada (21/21).
+- V8.1 experimental: consulta individual Magic, atribuição MYP Cards, vínculo confirmado e widget opcional. Homologação real pendente.
+- V8.2 multi-TCG; V8.3 atualização em lote e controle global de limites; V8.4 histórico.

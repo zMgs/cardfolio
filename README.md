@@ -56,3 +56,6 @@ Upload JPG/PNG/WebP até 10 MB, compressão JPEG local, substituição por URL e
 
 ## V7.2 — Gestão da coleção
 Painel Minha coleção: estatísticas por escopo, busca interna, ordenação com prévia e desfazer na sessão. Cartas de demonstração excluídas dos valores.
+
+## V8.1 experimental — mercado brasileiro
+Consulta individual de Magic via API oficial [MYP Cards](https://mypcards.com), com confirmação manual da impressão. Menor oferta em BRL, média informativa, sem filtro de acabamento, idioma ou conservação. Prioridade: manual, nacional, internacional. Sem ofertas não significa zero. Token opcional `MYPCARDS_API_TOKEN` na Vercel (header X-Api-Token). Cache de cinco minutos e limite conservador por instância, não global. Widget oficial isolado em iframe, sujeito a validação real. Dados e vínculo persistidos no backup. API e widget ainda não testados ao vivo neste ambiente.
