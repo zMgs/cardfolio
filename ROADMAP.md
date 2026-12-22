@@ -130,3 +130,15 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - Candidata: ativação explícita por conta/navegador, ciclo de manutenção a cada 60 segundos com site visível, online e sem pendências, limite de 25 objetos e idade mínima de upload de 10 minutos. Contagem regressiva e atualização periódica do painel. Reutiliza autorização 004; sem novo gatilho de salvamento. Em remoção incerta, desativa automática. Sem cron de servidor.
 - Requer 005 (somente extensão da prévia), 17 scripts Node aprovados. Testar primeiro em conta secundária, incluindo reabertura em ambos os dispositivos após limpeza, edição durante ciclo, originais e compartilhadas, backup, desligamento da opção e falhas. SQL, navegador, Storage e RLS reais pendentes. Não apagar arquivos pelo painel administrativo. Contingência: `disable_safe_cleanup.sql`.
 - Próximas: V9.0.6 Security & Privacy (auditoria RLS e corrida entre dispositivos), V9.0.7 Social Login, V9.0.8 Account Experience, V10.0 Public Collection & Sharing.
+
+### V9.0.6 — Security & Privacy
+
+- [x] Revisão estática da V9.0.5.4 e reforço das fronteiras RLS/Storage.
+- [x] RPC de salvamento vinculado à identidade original; bloqueio de fallback em falha de autorização; preservação de rascunho na troca de conta.
+- [x] CSP e cabeçalhos, isolamento sandbox do widget externo, validação de uploads e redirecionamentos nas APIs.
+- [x] Aviso técnico de privacidade e scripts de auditoria e isolamento para execução no Supabase.
+- [x] Suíte JavaScript de segurança simulada; regressões locais.
+- [ ] Execução 006/007/008 no Supabase real; validação de roles e teste HTTP/Realtime/Storage ponta a ponta.
+- [ ] Teste Chromium real do widget, recuperação de senha, cabeçalhos e regressões no deployment.
+- [ ] Auditoria de vulnerabilidades das dependências CDN, rate limiting distribuído, revisão de sessão/rascunhos e política jurídica completa (inclui contato e exclusão de conta).
+- [ ] Homologação V9.0.6 antes do Google OAuth V9.0.7.

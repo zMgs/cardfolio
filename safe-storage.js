@@ -31,14 +31,16 @@ export function safeStorage(client,owner){
  // use the original hydrated snapshot with the same optimistic revision check as V9.0.5.2.
  async function commit(revision,encoded,original,direct){
   async function rpc(library,inline){
-   return bounded(()=>client.rpc('cardfolio_safe_commit',{p_revision:revision,p_library:library,p_inline:inline}));
+   return bounded(()=>client.rpc('cardfolio_secure_commit',{p_owner:owner,p_revision:revision,p_library:library,p_inline:inline}));
   }
   try{
    const first=await rpc(encoded,false);
+   if(first.error?.code==='42501')return {data:null,error:first.error};
    if(!first.error&&first.data===null)return {data:null,error:null};
    if(!first.error&&isRevision(first.data?.revision))return {data:first.data,error:null};
    if(!first.error&&first.data?.needs_inline===true){
     const second=await rpc(original,true);
+    if(second.error?.code==='42501')return {data:null,error:second.error};
     if(!second.error&&(second.data===null||isRevision(second.data?.revision)))return {data:second.data,error:null,inline:true};
    }
   }catch{/* preserve old save mechanism below */}
