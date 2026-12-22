@@ -71,3 +71,8 @@ setTimeout(()=>{
 assert.equal(run(`(()=>{const c=cleanCard({name:"Llanowar Elves",demo:true,priceBrl:15,acquisitionBrl:10});return !c.demo&&acquisitionStats([c]).delta===5&&acquisitionPanel(c).includes("5,00");})()`),true);
 assert.equal(run(`cleanCard({name:"Exemplo",demo:true}).demo`),true);
 assert.equal(run(`cleanCard({name:"Exemplo",demo:true,acquisitionBrl:0}).demo`),false);
+const unresolved='cf-image:v1:11111111-1111-4111-8111-111111111111/cards/'+'a'.repeat(64)+'.jpg';
+assert.equal(run(`cleanCard({name:'Teste',imageLarge:${JSON.stringify(unresolved)},originalArt:{large:${JSON.stringify(unresolved)}}}).imageLarge`),unresolved);
+assert.equal(run(`cleanCard({name:'Teste',originalArt:{large:${JSON.stringify(unresolved)}}}).originalArt.large`),unresolved);
+assert.equal(run(`safeUrl(${JSON.stringify(unresolved)})`),'');
+console.log('OK: referências privadas indisponíveis preservadas, nunca utilizadas como URL pública.');
