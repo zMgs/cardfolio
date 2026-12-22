@@ -1,6 +1,6 @@
-import {cloudLibrary} from './cloud.js?v=9.0.4.2';
-import {mergeLibrary} from './smart-merge.js?v=9.0.4.2';
-// Independent of the local collection. No database writes in V9.0.2.
+import {cloudLibrary} from './cloud.js?v=9.0.5';
+import {mergeLibrary} from './smart-merge.js?v=9.0.5';
+import {imageStorage} from './image-storage.js?v=9.0.5';
 const $=id=>document.getElementById(id);
 const dialog=$('accountDialog'), form=$('accountForm');
 const fields=form.elements;
@@ -71,6 +71,12 @@ try{
   const sync=()=>{if(cloud&&navigator.onLine&&!document.hidden)return cloud.sync();};
   $('cloudRetry').onclick=()=>run(async()=>{await cloud?.retry();await sync();});
   $('cloudSync').onclick=()=>void sync();
+  $('cloudImagesMigrate').onclick=async()=>{
+    if(!cloud||!navigator.onLine||cloud.dirty()||document.querySelector('dialog[open]')){$('cloudImagesStatus').textContent='Feche os formulários e conclua os salvamentos antes de migrar.';return;}
+    if(!window.confirm('Migrar imagens incorporadas para o Storage privado? Exporte um backup e feche as abas antigas do Cardfolio antes de continuar.'))return;
+    $('cloudImagesMigrate').disabled=true;
+    try{if(!await cloud.migrate())$('cloudImagesStatus').textContent='Migração não concluída. Verifique a sincronização e tente novamente.';}catch{$('cloudImagesStatus').textContent='Migração não concluída. Imagens locais preservadas.';}finally{$('cloudImagesMigrate').disabled=false;}
+  };
   window.addEventListener('online',()=>void sync());
   window.addEventListener('offline',()=>{if(cloud)showStatus('Sem internet · '+(cloud.dirty()?'Alterações pendentes':'Coleção atual preservada'));});
   window.addEventListener('focus',()=>void sync());
@@ -85,7 +91,9 @@ try{
     if(event==='PASSWORD_RECOVERY'){recovery=true;mode='change';open();message('Escolha uma nova senha.');}
     if(!initialized){initialized=true;identity=id;setTimeout(async()=>{
       try{
-        if(id){const bridge=window.cardfolioCloud;cloud=cloudLibrary(client,{...bridge,replace:l=>bridge.replace(l,x=>cloud.change(x)),confirm:t=>window.confirm(t),status:showStatus,canReplace:()=>!document.querySelector('dialog[open]:not(#detailsDialog)')&&!pointers.size&&bridge.canReplace(),saved:()=>{$('cloudTime').textContent='Verificado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}},sessionStorage,mergeLibrary);await cloud.start(id);$('cloudSync').hidden=false;
+        if(id){const bridge=window.cardfolioCloud;
+          const images=imageStorage(client,id,({total,done,failed})=>{$('cloudImagesStatus').textContent=`Verificando imagens: ${done+failed}/${total} referências`;});
+          cloud=cloudLibrary(client,{...bridge,replace:l=>bridge.replace(l,x=>cloud.change(x)),confirm:t=>window.confirm(t),status:showStatus,imagesSaved:stats=>{if(stats)$('cloudImagesStatus').textContent=stats.failed?`${stats.failed} referência(s) continuam no JSON; tente migrar novamente.`:stats.total?`${stats.done} referência(s) de imagem verificadas no Storage.`:'Nenhuma imagem incorporada nesta coleção.';},canReplace:()=>!document.querySelector('dialog[open]:not(#detailsDialog)')&&!pointers.size&&bridge.canReplace(),saved:()=>{$('cloudTime').textContent='Verificado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}},sessionStorage,mergeLibrary,images);await cloud.start(id);$('cloudSync').hidden=false;$('cloudImagesMigrate').hidden=false;$('cloudImagesStatus').hidden=false;
           try{channel=client.channel('cardfolio-library-'+id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'cardfolio_libraries',filter:'user_id=eq.'+id},()=>{if(identity===id)void sync();}).subscribe(status=>{if(status==='SUBSCRIBED'&&identity===id)void sync();});}catch{ /* periodic fallback remains active */ }}
         else $('cloudStatus').textContent='Coleção local · visitante';
         unlock();

@@ -102,3 +102,9 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 ### V9.0.4.2 — Smart Sync
 - Mesclagem conservadora de alterações compatíveis: aguardando homologação.
 - Resolução interativa de conflitos e otimização da ficha mobile: pendentes.
+
+### V9.0.5 — Cloud Image Storage
+- V9.0.4.2 homologada pelo usuário (25/25); bucket privado e três políticas configurados e conferidos pelo usuário.
+- Integração candidata: migração explícita ou em salvamento, referências imutáveis com verificação por SHA-256, deduplicação, fallback inline, backup portátil e Smart Merge em dados hidratados. Reaproveita compressão JPEG existente. Otimização pontual da ficha durante movimentação remota.
+- Pendente: homologação real em dois dispositivos e duas contas; desempenho mobile; auditoria RLS efetiva. Limpeza automática de objetos antigos adiada para projeto seguro de retenção/GC; cache offline persistente não implementado. Não usar versão antiga após migração.
+- Próximas: V9.0.6 Security & Privacy, V9.0.7 Google Social Login, V9.0.8 Account Experience (inclui resolução interativa de conflitos), V10 Public Collection & Sharing.

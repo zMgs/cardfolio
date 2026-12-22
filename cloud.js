@@ -1,10 +1,11 @@
 // Account library: optimistic revision checks, serialized writes, no guest writes.
-export function cloudLibrary(client, ui, storage=sessionStorage, merge=null){
+export function cloudLibrary(client, ui, storage=sessionStorage, merge=null, codec=null){
   let base=null;
   let owner=null, revision=null, pending=null, running=null, blocked=false, ready=false, reading=null, generation=0;
   const key=()=>`cardfolio-pending-v9:${owner}`;
   const table=()=>client.from('cardfolio_libraries');
   const status=t=>ui.status(t);
+  const decode=async library=>ui.clean(codec?await codec.decode(library):library);
   function remember(){try{storage.setItem(key(),JSON.stringify({revision,library:pending,base}));}catch{status('Alterações não salvas; exporte um backup.');}}
   function clear(){try{storage.removeItem(key());}catch{}}
   async function start(id){
@@ -12,7 +13,7 @@ export function cloudLibrary(client, ui, storage=sessionStorage, merge=null){
     const {data,error}=await table().select('library,revision').eq('user_id',id).maybeSingle();
     if(error)throw error;
     revision=data?.revision??null;
-    let library=data?ui.clean(data.library):null; base=library;
+    let library=data?await decode(data.library):null; base=library;
     let draft;try{draft=JSON.parse(storage.getItem(key())||'null');}catch{}
     if(draft?.library){
       if(draft.revision===revision && ui.confirm('Há alterações não enviadas desta conta. Recuperar agora?')){library=ui.clean(draft.library);pending=library;}
@@ -33,21 +34,24 @@ export function cloudLibrary(client, ui, storage=sessionStorage, merge=null){
       while(pending){
         const snapshot=pending;pending=null;status('Salvando na nuvem…');
         try{
-          const query=revision===null?table().insert({user_id:owner,library:snapshot}):table().update({library:snapshot}).eq('user_id',owner).eq('revision',revision);
+          const encoded=codec?await codec.encode(snapshot):{library:snapshot};
+          const query=revision===null?table().insert({user_id:owner,library:encoded.library}):table().update({library:encoded.library}).eq('user_id',owner).eq('revision',revision);
           const {data,error}=await query.select('revision').maybeSingle();
           if(error||!data){
             if((!data&&!error||error?.code==='23505')&&merge&&base&&attempts++<3&&ui.canReplace?.()!==false){
               const latest=await table().select('library,revision').eq('user_id',owner).maybeSingle();
               if(latest.error||!latest.data)throw latest.error||Error('Coleção indisponível');
               if(ui.canReplace?.()===false)throw Error("Edição em andamento");
-              const remote=ui.clean(latest.data.library), result=merge(base,pending||snapshot,remote);
+              const remote=await decode(latest.data.library);
+              if(ui.canReplace?.()===false)throw Error("Edição em andamento");
+              const result=merge(base,pending||snapshot,remote);
               if(result.library&&latest.data.revision!==revision){
                 base=remote;revision=latest.data.revision;pending=ui.clean(result.library);remember();ui.replace(pending);continue;
               }
             }
             if(!data&&!error||error?.code==='23505')blocked=!(merge&&base&&ui.canReplace?.()===false);throw error||Error('Conflito de revisão');
           }
-          revision=data.revision;base=snapshot;if(pending)remember();else clear();
+          revision=data.revision;base=snapshot;if(pending)remember();else clear();ui.imagesSaved?.(encoded.stats);
         }catch{pending=pending||snapshot;remember();status(blocked?'Conflito: alterações preservadas. Exporte um backup antes de recarregar.':'Falha ao salvar. Tente novamente ou exporte um backup.');return false;}
       }
       status('Coleção salva na nuvem');ui.saved?.();return true;
@@ -66,11 +70,18 @@ export function cloudLibrary(client, ui, storage=sessionStorage, merge=null){
       if(owner!==id||generation!==before||pending||running||revision!==rev)return false;
       if(data.revision!==rev){
         if(ui.canReplace&&!ui.canReplace()){status('Atualização remota disponível. Feche a edição para sincronizar.');return false;}
-        const library=ui.clean(data.library);ui.replace(library);base=library;revision=data.revision;
+        const library=await decode(data.library);
+        if(owner!==id||generation!==before||pending||running||revision!==rev||ui.canReplace?.()===false)return false;
+        if(JSON.stringify(library)!==JSON.stringify(base))ui.replace(library);base=library;revision=data.revision;
       }
       status('Coleção salva na nuvem');ui.saved?.();return true;
     }catch{if(generation===before&&!pending&&!running)status('Falha ao sincronizar. Coleção atual preservada.');return false;}})();
     try{return await reading;}finally{reading=null;}
   }
-  return {start,change,flush,sync,retry:()=>{blocked=false;return flush();},dirty:()=>!!pending||!!running};
+  async function migrate(){
+    if(!codec||!ready||blocked||pending||running||ui.canReplace?.()===false)return false;
+    if(!await sync()||pending||running||ui.canReplace?.()===false)return false;
+    change(base);return flush();
+  }
+  return {start,change,flush,sync,migrate,retry:()=>{blocked=false;return flush();},dirty:()=>!!pending||!!running};
 }
