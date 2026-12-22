@@ -1,0 +1,16 @@
+-- Read-only checks; no credentials or collection contents in output.
+select 'library RLS' as check_name,relrowsecurity as ok from pg_class where oid='public.cardfolio_libraries'::regclass
+union all select 'GC RLS',relrowsecurity from pg_class where oid='public.cardfolio_image_gc'::regclass
+union all select 'Storage RLS',relrowsecurity from pg_class where oid='storage.objects'::regclass
+union all select 'private bucket',exists(select 1 from storage.buckets where id='cardfolio-images' and not public)
+union all select 'anon cannot read library',not has_table_privilege('anon','public.cardfolio_libraries','SELECT')
+union all select 'anon cannot write library',not has_table_privilege('anon','public.cardfolio_libraries','INSERT,UPDATE,DELETE')
+union all select 'authenticated cannot access GC table',not has_table_privilege('authenticated','public.cardfolio_image_gc','SELECT,INSERT,UPDATE,DELETE')
+union all select 'owner boundaries present', (select count(*)=4 from pg_policies where permissive='RESTRICTIVE' and ((schemaname='public' and tablename='cardfolio_libraries' and policyname in ('cardfolio_library_owner_boundary','cardfolio_library_anon_block')) or (schemaname='storage' and tablename='objects' and policyname in ('cardfolio_storage_owner_boundary','cardfolio_storage_anon_block'))))
+union all select 'retired and immutable boundaries present',(select count(*)=3 from pg_policies where schemaname='storage' and tablename='objects' and permissive='RESTRICTIVE' and policyname in ('cardfolio_images_retired_delete','cardfolio_images_retired_insert','cardfolio_images_immutable_update'))
+union all select 'secure commit authenticated only',has_function_privilege('authenticated','public.cardfolio_secure_commit(uuid,bigint,jsonb,boolean)','EXECUTE') and not has_function_privilege('anon','public.cardfolio_secure_commit(uuid,bigint,jsonb,boolean)','EXECUTE')
+union all select 'old commit unavailable to client',not has_function_privilege('authenticated','public.cardfolio_safe_commit(bigint,jsonb,boolean)','EXECUTE') and not has_function_privilege('anon','public.cardfolio_safe_commit(bigint,jsonb,boolean)','EXECUTE')
+union all select 'anon cannot execute Storage RPCs',not (has_function_privilege('anon','public.cardfolio_safe_storage_preview()','EXECUTE') or has_function_privilege('anon','public.cardfolio_safe_storage_retire(bigint,text[])','EXECUTE') or has_function_privilege('anon','public.cardfolio_image_retired_paths()','EXECUTE') or has_function_privilege('anon','public.cardfolio_image_is_retired(text)','EXECUTE') or has_function_privilege('anon','public.cardfolio_safe_delete_allowed(text)','EXECUTE'))
+union all select 'old cleanup disabled',not has_function_privilege('authenticated','public.cardfolio_storage_scan(boolean,boolean)','EXECUTE') and not has_function_privilege('anon','public.cardfolio_storage_scan(boolean,boolean)','EXECUTE')
+union all select 'image guard disabled',not exists(select 1 from pg_trigger where tgrelid='public.cardfolio_libraries'::regclass and tgname='cardfolio_image_guard' and tgenabled<>'D')
+union all select 'revision trigger enabled',exists(select 1 from pg_trigger where tgrelid='public.cardfolio_libraries'::regclass and tgname='cardfolio_library_revision' and tgenabled<>'D');
