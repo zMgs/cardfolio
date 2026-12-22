@@ -95,3 +95,7 @@ Optional account dialog using Supabase Auth via pinned supabase-js CDN module. C
 
 ### V9.0.3 — Account Isolation & Cloud Migration
 Authenticated collections use `cardfolio_libraries`, with explicit first-access copy or empty collection. Guest storage remains separate. Writes are serialized and revision-checked; failures retain a per-account pending draft in sessionStorage when possible. Export a JSON backup before updating and before resolving conflicts. Account transitions reload the page. No new SQL or environment variables. Verify real RLS and two-account behavior before production use. Pending drafts are not encrypted and may be accessible to someone with browser developer tools; this is not a shared-device privacy guarantee. Cross-device live updates and image storage remain future work.
+
+
+### V9.0.4 — Cross-Device Sync & Cloud Experience
+Indicador responsivo, sincronização manual e consulta remota a cada 15 segundos enquanto a página está visível, tentativa após reconexão, proteção por revisão. Atualizações remotas são adiadas durante formulários e gestos. Sem Realtime WebSocket; homologação real pendente.

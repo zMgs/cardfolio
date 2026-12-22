@@ -87,3 +87,7 @@ V8.1.3.5 homologada (21/21); navegação inversa Wishlist confirmada pelo usuár
 
 ### V9.0.3 — Account Isolation & Cloud Migration
 Implementation candidate: separate guest and account collections, optional migration, serialized cloud saves and optimistic revision checks. Pending real browser/Supabase validation, including two accounts and RLS. Social login deferred.
+
+
+### V9.0.4 — Cross-Device Sync & Cloud Experience
+Indicador responsivo, sincronização manual e consulta remota a cada 15 segundos enquanto a página está visível, tentativa após reconexão, proteção por revisão. Atualizações remotas são adiadas durante formulários e gestos. Sem Realtime WebSocket; homologação real pendente.

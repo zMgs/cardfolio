@@ -1,4 +1,4 @@
-import {cloudLibrary} from './cloud.js?v=9.0.3';
+import {cloudLibrary} from './cloud.js?v=9.0.4';
 // Independent of the local collection. No database writes in V9.0.2.
 const $=id=>document.getElementById(id);
 const dialog=$('accountDialog'), form=$('accountForm');
@@ -62,7 +62,19 @@ try{
   const unlock=()=>{document.body.classList.remove('cloud-loading');gate.hidden=true;};
   const fail=()=>{gate.firstChild.textContent='Não foi possível carregar sua coleção com segurança. ';$('cloudReload').hidden=false;};
   $('cloudReload').onclick=()=>location.reload();
-  $('cloudRetry').onclick=()=>run(async()=>{await cloud?.flush();});
+  const showStatus=t=>{ $('cloudStatus').textContent=t; $('accountMessage').textContent=t; $('cloudRetry').hidden=!/Falha|Conflito|pendentes/.test(t); $('cloudBar').dataset.state=/Falha|Conflito|pendentes|Sem internet/.test(t)?'warning':/Salvando/.test(t)?'busy':/salva/.test(t)?'saved':'local'; };
+  const pointers=new Set();
+  window.addEventListener("pointerdown",e=>pointers.add(e.pointerId),true);
+  for(const event of ["pointerup","pointercancel","lostpointercapture"])window.addEventListener(event,e=>pointers.delete(e.pointerId),true);
+  window.addEventListener("blur",()=>pointers.clear());
+  const sync=()=>{if(cloud&&navigator.onLine&&!document.hidden)return cloud.sync();};
+  $('cloudRetry').onclick=()=>run(async()=>{await sync();});
+  $('cloudSync').onclick=()=>void sync();
+  window.addEventListener('online',()=>void sync());
+  window.addEventListener('offline',()=>{if(cloud)showStatus('Sem internet · '+(cloud.dirty()?'Alterações pendentes':'Coleção atual preservada'));});
+  window.addEventListener('focus',()=>void sync());
+  document.addEventListener('visibilitychange',()=>void sync());
+  setInterval(()=>void sync(),15000);
   window.addEventListener('beforeunload',e=>{if(cloud?.dirty()){e.preventDefault();e.returnValue='';}});
   client.auth.onAuthStateChange((event,current)=>{
     const id=current?.user?.id||null;
@@ -71,7 +83,7 @@ try{
     if(event==='PASSWORD_RECOVERY'){recovery=true;mode='change';open();message('Escolha uma nova senha.');}
     if(!initialized){initialized=true;identity=id;setTimeout(async()=>{
       try{
-        if(id){const bridge=window.cardfolioCloud;cloud=cloudLibrary(client,{...bridge,replace:l=>bridge.replace(l,x=>cloud.change(x)),confirm:t=>window.confirm(t),status:t=>{$('cloudStatus').textContent=t;$('accountMessage').textContent=t;$('cloudRetry').hidden=!/Falha|Conflito|pendentes/.test(t);}});await cloud.start(id);}
+        if(id){const bridge=window.cardfolioCloud;cloud=cloudLibrary(client,{...bridge,replace:l=>bridge.replace(l,x=>cloud.change(x)),confirm:t=>window.confirm(t),status:showStatus,canReplace:()=>!document.querySelector('dialog[open]')&&!pointers.size,saved:()=>{$('cloudTime').textContent='Verificado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});}});await cloud.start(id);$('cloudSync').hidden=false;}
         else $('cloudStatus').textContent='Coleção local · visitante';
         unlock();
       }catch{fail();}

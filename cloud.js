@@ -1,6 +1,6 @@
 // Account library: optimistic revision checks, serialized writes, no guest writes.
 export function cloudLibrary(client, ui, storage=sessionStorage){
-  let owner=null, revision=null, pending=null, running=null, blocked=false, ready=false;
+  let owner=null, revision=null, pending=null, running=null, blocked=false, ready=false, reading=null, generation=0;
   const key=()=>`cardfolio-pending-v9:${owner}`;
   const table=()=>client.from('cardfolio_libraries');
   const status=t=>ui.status(t);
@@ -20,9 +20,9 @@ export function cloudLibrary(client, ui, storage=sessionStorage){
     }
     if(!library){library=ui.confirm('Copiar a coleção local de visitante para esta nova conta? Ela permanecerá no navegador. Cancelar inicia um fichário vazio.')?ui.guest():ui.empty();pending=library;}
     ui.replace(library);ready=true;
-    if(pending){remember();await flush();}else status('Coleção na nuvem');
+    if(pending){remember();await flush();}else {status('Coleção salva na nuvem');ui.saved?.();}
   }
-  function change(library){if(!ready)return false;pending=library;remember();status('Alterações pendentes');void flush();return true;}
+  function change(library){if(!ready)return false;generation++;pending=library;remember();status('Alterações pendentes');void flush();return true;}
   async function flush(){
     if(running)return running;
     if(!ready||blocked)return false;
@@ -37,9 +37,26 @@ export function cloudLibrary(client, ui, storage=sessionStorage){
           revision=data.revision;if(pending)remember();else clear();
         }catch{pending=pending||snapshot;remember();status(blocked?'Conflito: exporte um backup e recarregue.':'Falha ao salvar. Tente novamente ou exporte um backup.');return false;}
       }
-      status('Coleção salva na nuvem');return true;
+      status('Coleção salva na nuvem');ui.saved?.();return true;
     })();
     try{return await running;}finally{running=null;}
   }
-  return {start,change,flush,dirty:()=>!!pending||!!running};
+  async function sync(){
+    if(!ready||blocked)return false;
+    if(pending||running)return flush();
+    if(reading)return reading;
+    const before=generation, rev=revision, id=owner;
+    reading=(async()=>{try{
+      const {data,error}=await table().select('library,revision').eq('user_id',id).maybeSingle();
+      if(error||!data)throw error||Error('Coleção indisponível');
+      if(owner!==id||generation!==before||pending||running||revision!==rev)return false;
+      if(data.revision!==rev){
+        if(ui.canReplace&&!ui.canReplace()){status('Atualização remota disponível. Feche a edição para sincronizar.');return false;}
+        const library=ui.clean(data.library);ui.replace(library);revision=data.revision;
+      }
+      status('Coleção salva na nuvem');ui.saved?.();return true;
+    }catch{if(generation===before&&!pending&&!running)status('Falha ao sincronizar. Coleção atual preservada.');return false;}})();
+    try{return await reading;}finally{reading=null;}
+  }
+  return {start,change,flush,sync,dirty:()=>!!pending||!!running};
 }
