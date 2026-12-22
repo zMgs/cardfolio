@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
+const root=path.join(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p),'utf8');
+const load=p=>import('data:text/javascript;base64,'+Buffer.from(read(p)).toString('base64'));
+(async()=>{
+ const {cloudLibrary}=await load('cloud.js'),{safeStorage}=await load('safe-storage.js');
+ let current=true, release, writes=0, draft=new Map();
+ const row={revision:1,library:{version:1,binders:[{name:'old'}]}};
+ const client={from(){const q={select(){return q},eq(){return q},update(){writes++;return q},async maybeSingle(){return {data:row}}};return q;}};
+ const ui={clean:x=>x,replace(){},status(){},confirm:()=>false};
+ const storage={getItem:k=>draft.get(k),setItem:(k,v)=>draft.set(k,v),removeItem:k=>draft.delete(k)};
+ const codec={decode:async x=>x,encode:x=>new Promise(resolve=>{release=()=>resolve({library:x});})};
+ const cloud=cloudLibrary(client,ui,storage,null,codec,null,()=>current);await cloud.start('A');
+ assert(cloud.change({version:1,binders:[{name:'new'}]}));current=false;release();assert.equal(await cloud.flush(),false);assert.equal(writes,0);assert(draft.has('cardfolio-pending-v9:A'));assert(!cloud.change(row.library));assert(!cloud.cleanupReady());
+ const owner='11111111-1111-4111-8111-111111111111';
+ const manager=safeStorage({rpc:async(name,args)=>{assert.equal(name,'cardfolio_secure_commit');assert.equal(args.p_owner,owner);return {error:{code:'42501'}};}},owner);
+ const result=await manager.commit(1,row.library,row.library,()=>{throw Error('authorization failures must not fall back');});assert.equal(result.error.code,'42501');
+ const cfg=JSON.parse(read('vercel.json'));const headers=Object.fromEntries(cfg.headers[0].headers.map(h=>[h.key,h.value]));assert.equal(headers['X-Content-Type-Options'],'nosniff');assert.match(headers['Content-Security-Policy'],/script-src-attr 'none'/);assert.match(headers['Content-Security-Policy'],/object-src 'none'/);assert.equal(headers['Referrer-Policy'],'no-referrer');
+ assert.match(read('index.html'),/script-src 'self' https:\/\/cdn.jsdelivr.net; script-src-attr 'none'/);assert.match(read('app.js'),/setAttribute\('sandbox','allow-scripts'\)/);assert(!/allow-same-origin/.test(read('app.js')));assert(!/ onerror="/.test(read('app.js')));assert(!read('app.js').includes('https://mypcards.com/js/embed.js'));
+ const sql=read('supabase/006_security_hardening.sql');assert.match(sql,/p_owner is distinct from auth.uid\(\)/);assert.match(sql,/as restrictive for all to authenticated/);assert.match(sql,/drop trigger if exists cardfolio_image_guard/);assert(!/delete\s+from\s+storage\.objects/i.test(sql));
+ const mkRes=()=>({setHeader(){},status(n){this.code=n;return this;},json(v){this.body=v;return this;},end(){return this;},send(){return this;}});
+ const api=require('../api/catalog-search');process.env.APITCG_API_KEY='test-only';let calls=0;global.fetch=async(url,opts)=>{calls++;assert.equal(opts.redirect,'error');assert.equal(opts.headers['x-api-key'],'test-only');return {ok:true,json:async()=>({data:[]})};};let res=mkRes();await api({method:'GET',query:{game:'gundam',q:'test'}},res);assert.equal(calls,1);await api({method:'GET',query:{game:'https://evil.test',q:'test'}},mkRes());assert.equal(calls,1);
+ const relay=require('../api/card-image');for(const url of ['http://cards.scryfall.io/x','https://cards.scryfall.io.evil.test/x','https://cards.scryfall.io:444/x','https://user@cards.scryfall.io/x','https://127.0.0.1/x',['https://cards.scryfall.io/x']]){res=mkRes();await relay({method:'GET',query:{url}},res);assert.equal(res.code,400);}assert.equal(calls,1);
+ console.log('OK: identity switch preserves draft, owner-bound commit, no authorization fallback, CSP, sandbox, redirect rejection and restricted image relay (mock/static).');
+})().catch(e=>{console.error(e);process.exitCode=1;});

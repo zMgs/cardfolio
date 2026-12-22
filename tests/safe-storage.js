@@ -15,7 +15,7 @@ const assert=require('assert/strict'),fs=require('fs'),path=require('path');
  const client={async rpc(name,args){
    if(name==='cardfolio_safe_storage_preview')return failPreview?{error:Error('offline')}:{data:badPaths?{...snapshot(),paths:[foreign]}:snapshot()};
    if(name==='cardfolio_safe_storage_retire'){if(args.p_revision!==row.revision)return {error:Error('stale revision')};const paths=args.p_paths.filter(p=>objects.has(p)&&p.startsWith(A+'/')&&!used(p)&&p!==recent);for(const p of paths)retired.add(p);return {data:paths};}
-   assert.equal(name,'cardfolio_safe_commit');revisionCalls++;if(failCommit)return {error:Error('unavailable')};
+   assert.equal(name,'cardfolio_secure_commit');assert.equal(args.p_owner,A);revisionCalls++;if(failCommit)return {error:Error('unavailable')};
    if(!args.p_inline&&[...retired].some(p=>JSON.stringify(args.p_library).includes(ref(p))))return {data:{needs_inline:true}};
    return write(args.p_revision,args.p_library);
  },storage:{from(){return {async remove(paths){removeCalls++;if(failRemove)return {error:Error('network')};const removed=[];for(const p of paths)if(retired.has(p)&&!used(p)&&objects.has(p)){objects.delete(p);removed.push({name:p});}return {data:removed};}}}},from(){let library,rev;const q={select(){return q},eq(k,v){if(k==='revision')rev=v;return q},update(p){library=p.library;return q},async maybeSingle(){return library?write(rev,library):{data:clone(row)}}};return q;}};
