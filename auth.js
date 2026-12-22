@@ -1,7 +1,9 @@
+import {cloudLibrary} from './cloud.js?v=9.0.3';
 // Independent of the local collection. No database writes in V9.0.2.
 const $=id=>document.getElementById(id);
 const dialog=$('accountDialog'), form=$('accountForm');
 const fields=form.elements;
+let cloud, initialized=false, identity=null;
 let client, session=null, mode='login', busy=false, recovery=false;
 const redirect=location.origin+'/';
 const message=t=>{$('accountMessage').textContent=t;};
@@ -10,7 +12,7 @@ function render(next=mode){
   const signed=!!session&&!recovery, reset=mode==='reset', register=mode==='register', change=mode==='change';
   $('accountTitle').textContent=signed?'Minha conta':change?'Nova senha':reset?'Recuperar senha':register?'Criar conta':'Entrar';
   $('accountButton').textContent=session?'Minha conta ✓':'Minha conta';
-  $('accountNotice').textContent=(signed?`Conectado como ${session.user.email||'usuário'}. `:'')+'Nesta versão, suas cartas permanecem neste dispositivo, mesmo após entrar ou sair da conta.';
+  $('accountNotice').textContent=(signed?`Conectado como ${session.user.email||'usuário'}. `:'')+(signed?'Sua coleção pertence a esta conta.':'O modo visitante mantém uma coleção local independente.');
   $('accountTabs').hidden=signed||change;
   $('accountLogin').setAttribute('aria-pressed',String(mode==='login'));
   $('accountRegister').setAttribute('aria-pressed',String(register));
@@ -44,18 +46,37 @@ form.addEventListener('submit',e=>{e.preventDefault();run(async()=>{
   }else if(mode==='reset'){
     const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:redirect});if(error)throw error;message('Se o endereço estiver cadastrado, confira seu e-mail.');
   }else if(mode==='change'){
-    if(!recovery||!session)throw Error();const {error}=await client.auth.updateUser({password});if(error)throw error;recovery=false;mode='login';message('Senha atualizada.');
+    if(!recovery||!session)throw Error();const {error}=await client.auth.updateUser({password});if(error)throw error;recovery=false;mode='login';message('Senha atualizada.');if(session?.user?.id!==identity)location.reload();
   }else{
     const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;message('Login realizado.');
   }
 });});
-$('accountLogout').onclick=()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;session=null;recovery=false;mode='login';form.reset();message('Você saiu da conta. A coleção local foi preservada.');});
+$('accountLogout').onclick=()=>run(async()=>{if(cloud?.dirty()&&!await cloud.flush()){message('Salvamento pendente. Exporte um backup e tente novamente antes de sair.');return;}const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;session=null;recovery=false;mode='login';form.reset();location.reload();});
 render();message('Conectando ao serviço de contas…');
 try{
   const response=await fetch('/api/auth-config',{cache:'no-store'});if(!response.ok)throw Error();
   const config=await response.json();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.url)||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.key))throw Error();
   const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
   client=createClient(config.url,config.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit',storageKey:'cardfolio-auth-v9'}});
-  client.auth.onAuthStateChange((event,current)=>{session=current;if(event==='PASSWORD_RECOVERY'){recovery=true;mode='change';open();message('Escolha uma nova senha.');}if(event==='SIGNED_OUT'){recovery=false;mode='login';}render();});
+  const gate=$('cloudGate');
+  const unlock=()=>{document.body.classList.remove('cloud-loading');gate.hidden=true;};
+  const fail=()=>{gate.firstChild.textContent='Não foi possível carregar sua coleção com segurança. ';$('cloudReload').hidden=false;};
+  $('cloudReload').onclick=()=>location.reload();
+  $('cloudRetry').onclick=()=>run(async()=>{await cloud?.flush();});
+  window.addEventListener('beforeunload',e=>{if(cloud?.dirty()){e.preventDefault();e.returnValue='';}});
+  client.auth.onAuthStateChange((event,current)=>{
+    const id=current?.user?.id||null;
+    if(initialized&&id!==identity&&event!=='PASSWORD_RECOVERY'){document.body.classList.add('cloud-loading');gate.hidden=false;location.reload();return;}
+    session=current;
+    if(event==='PASSWORD_RECOVERY'){recovery=true;mode='change';open();message('Escolha uma nova senha.');}
+    if(!initialized){initialized=true;identity=id;setTimeout(async()=>{
+      try{
+        if(id){const bridge=window.cardfolioCloud;cloud=cloudLibrary(client,{...bridge,replace:l=>bridge.replace(l,x=>cloud.change(x)),confirm:t=>window.confirm(t),status:t=>{$('cloudStatus').textContent=t;$('accountMessage').textContent=t;$('cloudRetry').hidden=!/Falha|Conflito|pendentes/.test(t);}});await cloud.start(id);}
+        else $('cloudStatus').textContent='Coleção local · visitante';
+        unlock();
+      }catch{fail();}
+    },0);}
+    render();
+  });
   render();if(!recovery)message('');
-}catch{message('Serviço de contas indisponível. Você pode continuar usando a coleção local.');}
+}catch{message('Serviço de contas indisponível.');if(!localStorage.getItem('cardfolio-auth-v9')){document.body.classList.remove('cloud-loading');$('cloudGate').hidden=true;}else{$('cloudGate').firstChild.textContent='Não foi possível verificar sua conta. ';$('cloudReload').hidden=false;$('cloudReload').onclick=()=>location.reload();}}

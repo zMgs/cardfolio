@@ -84,3 +84,6 @@ Mobile: largura fluida, câmera enquadrada e setas abaixo do fichário. Desktop 
 V8.1.3.5 homologada (21/21); navegação inversa Wishlist confirmada pelo usuário. Fundação Supabase: tabela privada de snapshots JSON, RLS, revisão e diagnóstico Auth. Instalação e testes reais pendentes. Login, migração, sincronização e Storage ainda não implementados.
 
 - V9.0.2: optional email/password account interface, confirmation, recovery and session persistence; pending production acceptance. No cloud collection migration yet.
+
+### V9.0.3 — Account Isolation & Cloud Migration
+Implementation candidate: separate guest and account collections, optional migration, serialized cloud saves and optimistic revision checks. Pending real browser/Supabase validation, including two accounts and RLS. Social login deferred.

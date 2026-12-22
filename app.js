@@ -80,6 +80,7 @@ function cleanLibrary(raw) {
 }
 function loadState() { try { const saved=localStorage.getItem(STORAGE_KEY); return saved?cleanLibrary(JSON.parse(saved)):starterState(); } catch(e) { console.warn('Backup local indisponível:',e); return starterState(); } }
 let state=loadState();
+let cloudWriter=null;
 let spreadIndex=0;
 let animating=false;
 let targetSlot=null;
@@ -93,7 +94,7 @@ let lastSearchTime=0;
 let searchAbort=null;
 const $=id=>document.getElementById(id);
 function activeBinder() { return state.binders.find(b=>b.id===state.activeBinderId)||state.binders[0]; }
-function persist(){ try {localStorage.setItem(STORAGE_KEY,JSON.stringify(state));return true;} catch(e){ toast('Armazenamento cheio. Exporte um backup JSON.','error');return false;} }
+function persist(){ if(cloudWriter)return cloudWriter(JSON.parse(JSON.stringify(state))); try {localStorage.setItem(STORAGE_KEY,JSON.stringify(state));return true;} catch(e){ toast('Armazenamento cheio. Exporte um backup JSON.','error');return false;} }
 function toast(message,type='success') { const n=document.createElement('div'); n.className=`toast ${type==='error'?'error':''}`; n.innerHTML=`${svg(type==='error'?'x':'check')}<span>${esc(message)}</span>`; $('toastStack').appendChild(n); setTimeout(()=>n.remove(),3500); }
 function hex(v){return /^#[0-9a-f]{6}$/i.test(v||'')?v:'';}
 function coverImage(v){return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v||'')&&v.length<500000?v:'';}
@@ -239,7 +240,7 @@ async function importBackup(file){
     if(file.size>10*1024*1024)throw Error('O arquivo excede 10 MB.');
     const text=await file.text();
     const restored=cleanLibrary(JSON.parse(text));
-    if(!window.confirm(`Importar ${restored.binders.length} fichário(s)? Isso substituirá os dados atuais neste navegador. Exporte um backup primeiro, se necessário.`))return;
+    if(!window.confirm(`Importar ${restored.binders.length} fichário(s)? Isso substituirá a coleção atualmente aberta. Exporte um backup primeiro, se necessário.`))return;
     state=restored;spreadIndex=0;persist();render();toast('Coleção importada com sucesso.');
   }catch(err){toast(`Não foi possível importar: ${err.message}`,'error');}finally{$('importFileInput').value='';}
 }
@@ -404,5 +405,6 @@ function moveCard(from,to){
   return true;
 }
 let physicalTurn = d=>{if(spreadIndex+d>=0&&spreadIndex+d<activeBinder().slots.length/PER_SPREAD){spreadIndex+=d;render();}};
+window.cardfolioCloud={guest:()=>loadState(),clean:cleanLibrary,empty:()=>({version:1,activeBinderId:'binder-main',binders:[{id:'binder-main',name:'Minha coleção',color:'violet',slots:blankSlots()}]}),replace:(library,writer)=>{state=cleanLibrary(library);cloudWriter=writer;spreadIndex=0;render();},download:library=>{const a=document.createElement('a');const url=URL.createObjectURL(new Blob([JSON.stringify(library,null,2)],{type:'application/json'}));a.href=url;a.download='cardfolio-pendente.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}};
 window.cardfolio={binder:activeBinder,spread:()=>spreadIndex,select:chooseSlot,preview:showPreview,hide:hidePreview,render:()=>render(),move:moveCard,busy:v=>animating=v,commit:d=>{spreadIndex+=d;render();},attach:(refresh,turner)=>{const old=render;render=()=>{old();refresh();};physicalTurn=turner;render();}};
 $('scenePrev').onclick=()=>physicalTurn(-1);$('sceneNext').onclick=()=>physicalTurn(1);
