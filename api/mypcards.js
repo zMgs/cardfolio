@@ -8,7 +8,7 @@ module.exports=async(req,res)=>{
  if(calls.length>=8||pending>=2)return res.status(429).json({error:'Aguarde um minuto e tente novamente.'});
  calls.push(now);pending++;
  try{const headers={Accept:'application/json'};if(process.env.MYPCARDS_API_TOKEN)headers['X-Api-Token']=process.env.MYPCARDS_API_TOKEN;
- const r=await fetch('https://mypcards.com/api/v1/magic/carta/'+encodeURIComponent(q.trim()),{headers,signal:AbortSignal.timeout(8000)});
+ const r=await fetch('https://mypcards.com/api/v1/magic/carta/'+encodeURIComponent(q.trim()),{headers,redirect:'error',signal:AbortSignal.timeout(8000)});
  if(!r.ok)return res.status(r.status===429?429:502).json({error:'Consulta MYP Cards indisponível (HTTP '+r.status+').'});
  const body=await r.json();if(!Array.isArray(body.cards))throw Error('Formato inesperado');
  const data={cards:body.cards.map(c=>({internal_code:c.internal_code,card_code:c.card_code,name_pt:c.name_pt,name_en:c.name_en,edition_pt:c.edition_pt,edition_en:c.edition_en,edition_code:c.edition_code,deck_labels:c.deck_labels,min_price:c.min_price,avg_price:c.avg_price,prices:Array.isArray(c.prices)?c.prices.map(p=>({language:p.language,printing:p.printing,min_price:p.min_price})):[]})),checkedAt:new Date().toISOString()};

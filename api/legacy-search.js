@@ -1,7 +1,7 @@
 const imageUrl=v=>{if(typeof v!=='string')return '';try{const u=new URL(v);return u.protocol==='https:'?u.href:'';}catch{return '';}};
 const digimonImages=c=>{const i=Array.isArray(c.images)?c.images[0]:c.images;const small=imageUrl(c.image_url)||imageUrl(c.image)||imageUrl(i?.small)||imageUrl(i?.medium)||imageUrl(i?.large);const large=imageUrl(i?.large)||imageUrl(i?.medium)||small;return {imageSmall:small,imageLarge:large};};
 const normalizeDigimon=c=>{const number=String(c.id||c.cardnumber||c.card_number||c.code||c.cardNumber||'').trim().toUpperCase();const base=/^(?:BT|EX|ST|RB|LM|AD|P)[0-9]*-[0-9]{2,4}$/.test(number)?'https://world.digimoncard.com/images/cardlist/card/'+number+'.png':'';return {name:c.name,setName:Array.isArray(c.set_name)?c.set_name.join('; '):c.set_name||c.set?.name,collectorNumber:number,rarity:c.rarity||c.attributes?.Rarity,imageSmall:base,imageLarge:base,language:'Inglês'};};
-const request=async(url,headers={})=>{const r=await fetch(url,{headers,signal:AbortSignal.timeout(8000)});if(!r.ok)throw Object.assign(Error('HTTP '+r.status),{status:r.status});return r.json();};
+const request=async(url,headers={})=>{const r=await fetch(url,{headers,redirect:'error',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Object.assign(Error('HTTP '+r.status),{status:r.status});return r.json();};
 module.exports=async(req,res)=>{
  if(req.method!=='GET')return res.status(405).end();
  const {game,q,lang=''}=req.query;
