@@ -1,4 +1,5 @@
-import {cloudLibrary} from './cloud.js?v=9.0.4.1';
+import {cloudLibrary} from './cloud.js?v=9.0.4.2';
+import {mergeLibrary} from './smart-merge.js?v=9.0.4.2';
 // Independent of the local collection. No database writes in V9.0.2.
 const $=id=>document.getElementById(id);
 const dialog=$('accountDialog'), form=$('accountForm');
@@ -68,7 +69,7 @@ try{
   for(const event of ["pointerup","pointercancel","lostpointercapture"])window.addEventListener(event,e=>pointers.delete(e.pointerId),true);
   window.addEventListener("blur",()=>pointers.clear());
   const sync=()=>{if(cloud&&navigator.onLine&&!document.hidden)return cloud.sync();};
-  $('cloudRetry').onclick=()=>run(async()=>{await sync();});
+  $('cloudRetry').onclick=()=>run(async()=>{await cloud?.retry();await sync();});
   $('cloudSync').onclick=()=>void sync();
   window.addEventListener('online',()=>void sync());
   window.addEventListener('offline',()=>{if(cloud)showStatus('Sem internet · '+(cloud.dirty()?'Alterações pendentes':'Coleção atual preservada'));});
@@ -84,7 +85,7 @@ try{
     if(event==='PASSWORD_RECOVERY'){recovery=true;mode='change';open();message('Escolha uma nova senha.');}
     if(!initialized){initialized=true;identity=id;setTimeout(async()=>{
       try{
-        if(id){const bridge=window.cardfolioCloud;cloud=cloudLibrary(client,{...bridge,replace:l=>bridge.replace(l,x=>cloud.change(x)),confirm:t=>window.confirm(t),status:showStatus,canReplace:()=>!document.querySelector('dialog[open]:not(#detailsDialog)')&&!pointers.size&&bridge.canReplace(),saved:()=>{$('cloudTime').textContent='Verificado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}});await cloud.start(id);$('cloudSync').hidden=false;
+        if(id){const bridge=window.cardfolioCloud;cloud=cloudLibrary(client,{...bridge,replace:l=>bridge.replace(l,x=>cloud.change(x)),confirm:t=>window.confirm(t),status:showStatus,canReplace:()=>!document.querySelector('dialog[open]:not(#detailsDialog)')&&!pointers.size&&bridge.canReplace(),saved:()=>{$('cloudTime').textContent='Verificado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}},sessionStorage,mergeLibrary);await cloud.start(id);$('cloudSync').hidden=false;
           try{channel=client.channel('cardfolio-library-'+id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'cardfolio_libraries',filter:'user_id=eq.'+id},()=>{if(identity===id)void sync();}).subscribe(status=>{if(status==='SUBSCRIBED'&&identity===id)void sync();});}catch{ /* periodic fallback remains active */ }}
         else $('cloudStatus').textContent='Coleção local · visitante';
         unlock();

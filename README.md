@@ -106,3 +106,6 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - Ficha aberta acompanha a carta pelo ID; edição e gestos continuam protegidos.
 - Habilitar public.cardfolio_libraries na publicação supabase_realtime; manter RLS.
 - Homologação em dispositivos reais pendente.
+
+### V9.0.4.2 — Smart Sync
+Mesclagem de três versões por ID da carta, separando posição e campos. Alterações incompatíveis permanecem pendentes; exporte um backup antes de recarregar. Não há resolução interativa por campo nesta versão. Nenhuma alteração SQL necessária. Testes simulados em `tests/smart-merge.js`.
