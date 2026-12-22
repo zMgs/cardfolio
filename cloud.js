@@ -1,5 +1,5 @@
 // Account library: optimistic revision checks, serialized writes, no guest writes.
-export function cloudLibrary(client, ui, storage=sessionStorage, merge=null, codec=null){
+export function cloudLibrary(client, ui, storage=sessionStorage, merge=null, codec=null, commit=null){
   let base=null;
   let owner=null, revision=null, pending=null, running=null, blocked=false, ready=false, reading=null, generation=0;
   const key=()=>`cardfolio-pending-v9:${owner}`;
@@ -35,8 +35,11 @@ export function cloudLibrary(client, ui, storage=sessionStorage, merge=null, cod
         const snapshot=pending;pending=null;status('Salvando na nuvem…');
         try{
           const encoded=codec?await codec.encode(snapshot):{library:snapshot};
-          const query=revision===null?table().insert({user_id:owner,library:encoded.library}):table().update({library:encoded.library}).eq('user_id',owner).eq('revision',revision);
-          const {data,error}=await query.select('revision').maybeSingle();
+          const direct=library=>{
+            const query=revision===null?table().insert({user_id:owner,library}):table().update({library}).eq('user_id',owner).eq('revision',revision);
+            return query.select('revision').maybeSingle();
+          };
+          const {data,error,inline}=commit?await commit(revision,encoded.library,snapshot,direct):await direct(encoded.library);
           if(error||!data){
             if(error?.code==='CF001'&&codec&&attempts++<3){pending=pending||snapshot;remember();continue;}
             if((!data&&!error||error?.code==='23505')&&merge&&base&&attempts++<3&&ui.canReplace?.()!==false){
@@ -52,7 +55,7 @@ export function cloudLibrary(client, ui, storage=sessionStorage, merge=null, cod
             }
             if(!data&&!error||error?.code==='23505')blocked=!(merge&&base&&ui.canReplace?.()===false);throw error||Error('Conflito de revisão');
           }
-          revision=data.revision;base=snapshot;if(pending)remember();else clear();ui.imagesSaved?.(encoded.stats);
+          revision=data.revision;base=snapshot;if(pending)remember();else clear();ui.imagesSaved?.(inline?{total:encoded.stats?.total||0,done:0,failed:encoded.stats?.total||0,inline:true}:encoded.stats);
         }catch(e){console.warn("Cardfolio: falha de salvamento",e?.code||e?.name||"unknown");pending=pending||snapshot;remember();status(blocked?'Conflito: alterações preservadas. Exporte um backup antes de recarregar.':'Falha ao salvar. Tente novamente ou exporte um backup.');return false;}
       }
       status('Coleção salva na nuvem');ui.saved?.();return true;

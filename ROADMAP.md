@@ -117,3 +117,10 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 
 - V9.0.5.1: homologação interrompida por falha crítica de salvamento e leitura.
 - V9.0.5.2: recuperação emergencial; limpeza suspensa até nova validação real.
+
+### V9.0.5.3 — Safe Storage Lifecycle
+- Base V9.0.5.2; recuperação e exclusão de cartas observadas pelo usuário, checklist integral ainda não confirmado explicitamente.
+- Candidata: prévia somente leitura, limpeza manual em lotes de 25 arquivos com proteção de arquivos criados há menos de 10 minutos, revisão validada e rechecagem de referências. Sem exclusão automática e sem gatilho de disponibilidade de imagens.
+- Publicação com controle de revisão e aposentadoria serializadas; fallback inline e gravação CAS se RPC indisponível. Não há garantia de recuperação de imagem sem bytes locais, nem de compatibilidade concorrente com abas antigas.
+- Requer `supabase/004_safe_storage_lifecycle.sql` após 003. `supabase/disable_safe_cleanup.sql` é contingência opcional, não migração normal. 16 scripts Node aprovados; SQL e Storage/RLS reais ainda pendentes.
+- Antes da V9.0.6, homologar recuperação, prévia, limpeza manual e concorrência em conta secundária. Limpeza automática só após validação real.
