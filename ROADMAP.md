@@ -108,3 +108,8 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - Integração candidata: migração explícita ou em salvamento, referências imutáveis com verificação por SHA-256, deduplicação, fallback inline, backup portátil e Smart Merge em dados hidratados. Reaproveita compressão JPEG existente. Otimização pontual da ficha durante movimentação remota.
 - Pendente: homologação real em dois dispositivos e duas contas; desempenho mobile; auditoria RLS efetiva. Limpeza automática de objetos antigos adiada para projeto seguro de retenção/GC; cache offline persistente não implementado. Não usar versão antiga após migração.
 - Próximas: V9.0.6 Security & Privacy, V9.0.7 Google Social Login, V9.0.8 Account Experience (inclui resolução interativa de conflitos), V10 Public Collection & Sharing.
+
+### V9.0.5.1 — Storage Lifecycle & Optimization
+- Upload real e substituição de imagem confirmados na V9.0.5; demais itens do checklist anterior não registrados formalmente.
+- Candidata: painel Meu armazenamento, limpeza manual de órfãos e automática após retenção de 24 horas (app ativo), proteção no banco de referências atuais e aposentadoria de nomes imutáveis, reenvio seguro de bytes por dispositivos desatualizados.
+- Requer migração `supabase/002_storage_lifecycle.sql` antes do deploy. 14 scripts Node aprovados; SQL, RLS e Storage real aguardam homologação. Cache offline persistente, auditoria adversarial e resolução de conflitos por campo permanecem pendentes.

@@ -38,6 +38,7 @@ export function cloudLibrary(client, ui, storage=sessionStorage, merge=null, cod
           const query=revision===null?table().insert({user_id:owner,library:encoded.library}):table().update({library:encoded.library}).eq('user_id',owner).eq('revision',revision);
           const {data,error}=await query.select('revision').maybeSingle();
           if(error||!data){
+            if(error?.code==='CF001'&&codec&&attempts++<3){pending=pending||snapshot;remember();continue;}
             if((!data&&!error||error?.code==='23505')&&merge&&base&&attempts++<3&&ui.canReplace?.()!==false){
               const latest=await table().select('library,revision').eq('user_id',owner).maybeSingle();
               if(latest.error||!latest.data)throw latest.error||Error('Coleção indisponível');
