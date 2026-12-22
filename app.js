@@ -405,6 +405,14 @@ function moveCard(from,to){
   return true;
 }
 let physicalTurn = d=>{if(spreadIndex+d>=0&&spreadIndex+d<activeBinder().slots.length/PER_SPREAD){spreadIndex+=d;render();}};
-window.cardfolioCloud={guest:()=>loadState(),clean:cleanLibrary,empty:()=>({version:1,activeBinderId:'binder-main',binders:[{id:'binder-main',name:'Minha coleção',color:'violet',slots:blankSlots()}]}),replace:(library,writer)=>{state=cleanLibrary(library);cloudWriter=writer;spreadIndex=0;render();},download:library=>{const a=document.createElement('a');const url=URL.createObjectURL(new Blob([JSON.stringify(library,null,2)],{type:'application/json'}));a.href=url;a.download='cardfolio-pendente.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}};
+window.cardfolioCloud={guest:()=>loadState(),clean:cleanLibrary,empty:()=>({version:1,activeBinderId:'binder-main',binders:[{id:'binder-main',name:'Minha coleção',color:'violet',slots:blankSlots()}]}),canReplace:()=>!animating&&!mypBusy,replace:(library,writer)=>{
+  const viewing=$('detailsDialog').open, oldBinder=activeBinder(), oldCard=viewing?oldBinder.slots[activeDetailSlot]:null;
+  const remote=!!cloudWriter;state=cleanLibrary(library);cloudWriter=writer;
+  if(remote&&state.binders.some(b=>b.id===oldBinder.id))state.activeBinderId=oldBinder.id;
+  if(!remote)spreadIndex=0;
+  if(viewing){const matches=[];if(oldCard)for(const b of state.binders) b.slots.forEach((c,i)=>{if(c?.id===oldCard.id)matches.push({b,i});});
+    if(matches.length===1){const {b,i}=matches[0];state.activeBinderId=b.id;activeDetailSlot=i;spreadIndex=Math.floor(i/PER_SPREAD);render();renderDetails();return;}
+    closeModal('detailsDialog');activeDetailSlot=null;toast('Carta removida ou não identificada na atualização remota.');
+  }render();},download:library=>{const a=document.createElement('a');const url=URL.createObjectURL(new Blob([JSON.stringify(library,null,2)],{type:'application/json'}));a.href=url;a.download='cardfolio-pendente.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}};
 window.cardfolio={binder:activeBinder,spread:()=>spreadIndex,select:chooseSlot,preview:showPreview,hide:hidePreview,render:()=>render(),move:moveCard,busy:v=>animating=v,commit:d=>{spreadIndex+=d;render();},attach:(refresh,turner)=>{const old=render;render=()=>{old();refresh();};physicalTurn=turner;render();}};
 $('scenePrev').onclick=()=>physicalTurn(-1);$('sceneNext').onclick=()=>physicalTurn(1);

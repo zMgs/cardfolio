@@ -99,3 +99,10 @@ Authenticated collections use `cardfolio_libraries`, with explicit first-access 
 
 ### V9.0.4 — Cross-Device Sync & Cloud Experience
 Indicador responsivo, sincronização manual e consulta remota a cada 15 segundos enquanto a página está visível, tentativa após reconexão, proteção por revisão. Atualizações remotas são adiadas durante formulários e gestos. Sem Realtime WebSocket; homologação real pendente.
+
+
+### V9.0.4.1 — Realtime Sync
+- Notificações UPDATE do Supabase filtradas por usuário, com leitura autorizada e contingência de 15 segundos.
+- Ficha aberta acompanha a carta pelo ID; edição e gestos continuam protegidos.
+- Habilitar public.cardfolio_libraries na publicação supabase_realtime; manter RLS.
+- Homologação em dispositivos reais pendente.

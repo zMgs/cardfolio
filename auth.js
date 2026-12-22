@@ -1,9 +1,9 @@
-import {cloudLibrary} from './cloud.js?v=9.0.4';
+import {cloudLibrary} from './cloud.js?v=9.0.4.1';
 // Independent of the local collection. No database writes in V9.0.2.
 const $=id=>document.getElementById(id);
 const dialog=$('accountDialog'), form=$('accountForm');
 const fields=form.elements;
-let cloud, initialized=false, identity=null;
+let channel, cloud, initialized=false, identity=null;
 let client, session=null, mode='login', busy=false, recovery=false;
 const redirect=location.origin+'/';
 const message=t=>{$('accountMessage').textContent=t;};
@@ -75,15 +75,17 @@ try{
   window.addEventListener('focus',()=>void sync());
   document.addEventListener('visibilitychange',()=>void sync());
   setInterval(()=>void sync(),15000);
+  document.addEventListener('close',()=>void sync(),true);
   window.addEventListener('beforeunload',e=>{if(cloud?.dirty()){e.preventDefault();e.returnValue='';}});
   client.auth.onAuthStateChange((event,current)=>{
     const id=current?.user?.id||null;
-    if(initialized&&id!==identity&&event!=='PASSWORD_RECOVERY'){document.body.classList.add('cloud-loading');gate.hidden=false;location.reload();return;}
+    if(initialized&&id!==identity&&event!=='PASSWORD_RECOVERY'){if(channel)void client.removeChannel(channel);document.body.classList.add('cloud-loading');gate.hidden=false;location.reload();return;}
     session=current;
     if(event==='PASSWORD_RECOVERY'){recovery=true;mode='change';open();message('Escolha uma nova senha.');}
     if(!initialized){initialized=true;identity=id;setTimeout(async()=>{
       try{
-        if(id){const bridge=window.cardfolioCloud;cloud=cloudLibrary(client,{...bridge,replace:l=>bridge.replace(l,x=>cloud.change(x)),confirm:t=>window.confirm(t),status:showStatus,canReplace:()=>!document.querySelector('dialog[open]')&&!pointers.size,saved:()=>{$('cloudTime').textContent='Verificado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});}});await cloud.start(id);$('cloudSync').hidden=false;}
+        if(id){const bridge=window.cardfolioCloud;cloud=cloudLibrary(client,{...bridge,replace:l=>bridge.replace(l,x=>cloud.change(x)),confirm:t=>window.confirm(t),status:showStatus,canReplace:()=>!document.querySelector('dialog[open]:not(#detailsDialog)')&&!pointers.size&&bridge.canReplace(),saved:()=>{$('cloudTime').textContent='Verificado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}});await cloud.start(id);$('cloudSync').hidden=false;
+          try{channel=client.channel('cardfolio-library-'+id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'cardfolio_libraries',filter:'user_id=eq.'+id},()=>{if(identity===id)void sync();}).subscribe(status=>{if(status==='SUBSCRIBED'&&identity===id)void sync();});}catch{ /* periodic fallback remains active */ }}
         else $('cloudStatus').textContent='Coleção local · visitante';
         unlock();
       }catch{fail();}
