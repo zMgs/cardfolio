@@ -53,7 +53,7 @@ export function cloudLibrary(client, ui, storage=sessionStorage, merge=null, cod
             if(!data&&!error||error?.code==='23505')blocked=!(merge&&base&&ui.canReplace?.()===false);throw error||Error('Conflito de revisão');
           }
           revision=data.revision;base=snapshot;if(pending)remember();else clear();ui.imagesSaved?.(encoded.stats);
-        }catch{pending=pending||snapshot;remember();status(blocked?'Conflito: alterações preservadas. Exporte um backup antes de recarregar.':'Falha ao salvar. Tente novamente ou exporte um backup.');return false;}
+        }catch(e){console.warn("Cardfolio: falha de salvamento",e?.code||e?.name||"unknown");pending=pending||snapshot;remember();status(blocked?'Conflito: alterações preservadas. Exporte um backup antes de recarregar.':'Falha ao salvar. Tente novamente ou exporte um backup.');return false;}
       }
       status('Coleção salva na nuvem');ui.saved?.();return true;
     })();
@@ -69,7 +69,7 @@ export function cloudLibrary(client, ui, storage=sessionStorage, merge=null, cod
       const {data,error}=await table().select('library,revision').eq('user_id',id).maybeSingle();
       if(error||!data)throw error||Error('Coleção indisponível');
       if(owner!==id||generation!==before||pending||running||revision!==rev)return false;
-      if(data.revision!==rev){
+      if(data.revision!==rev||codec?.hasUnavailable?.()){
         if(ui.canReplace&&!ui.canReplace()){status('Atualização remota disponível. Feche a edição para sincronizar.');return false;}
         const library=await decode(data.library);
         if(owner!==id||generation!==before||pending||running||revision!==rev||ui.canReplace?.()===false)return false;

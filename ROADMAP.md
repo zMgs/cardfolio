@@ -113,3 +113,7 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - Upload real e substituição de imagem confirmados na V9.0.5; demais itens do checklist anterior não registrados formalmente.
 - Candidata: painel Meu armazenamento, limpeza manual de órfãos e automática após retenção de 24 horas (app ativo), proteção no banco de referências atuais e aposentadoria de nomes imutáveis, reenvio seguro de bytes por dispositivos desatualizados.
 - Requer migração `supabase/002_storage_lifecycle.sql` antes do deploy. 14 scripts Node aprovados; SQL, RLS e Storage real aguardam homologação. Cache offline persistente, auditoria adversarial e resolução de conflitos por campo permanecem pendentes.
+
+
+- V9.0.5.1: homologação interrompida por falha crítica de salvamento e leitura.
+- V9.0.5.2: recuperação emergencial; limpeza suspensa até nova validação real.

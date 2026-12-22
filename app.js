@@ -36,6 +36,9 @@ function svg(name) { return `<svg viewBox="0 0 24 24" fill="none" stroke="curren
 function iconize(scope=document) { scope.querySelectorAll('[data-icon]').forEach(node=>{ node.innerHTML=svg(node.dataset.icon); }); }
 function esc(value='') { return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
 function safeUrl(value='') { const s=String(value || '').trim(); return /^https:\/\/[^\s<>"']+$/i.test(s) || (s.length<=180000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(s)) ? s : ''; }
+// Private references survive temporary image outages, but are never treated as display URLs.
+function privateArt(v,kind){return typeof v==='string'&&/^cf-image:v1:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(cards|covers)\/[a-f0-9]{64}(-[1-9][0-9]*)?\.jpg$/.test(v)&&v.split('/')[1]===kind?v:'';}
+function cardImage(v){return privateArt(v,'cards')||safeUrl(v);}
 function uid() { return (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`); }
 const currency = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 let fx=Number(localStorage.getItem("cardfolio-fx"))||0;
@@ -66,7 +69,7 @@ function digimonBaseImage(number){const code=String(number||'').trim().toUpperCa
 function digimonImage(raw){return safeUrl(raw.imageLarge)||safeUrl(raw.imageSmall)||digimonBaseImage(raw.collectorNumber);}
 function cleanCard(raw) {
   if(!raw || typeof raw!=='object' || !raw.name) return null;
-  return {id:String(raw.id||uid()).slice(0,100),name:String(raw.name).slice(0,120),game:String(raw.game||'Outro TCG').slice(0,60),setName:String(raw.setName||'Não informada').slice(0,110),setCode:String(raw.setCode||'').slice(0,20),collectorNumber:String(raw.collectorNumber||'—').slice(0,40),rarity:String(raw.rarity||'Não informada').slice(0,50),myp:mypClean(raw.myp),acquisitionBrl:mypNumber(raw.acquisitionBrl),priceBrl:raw.priceBrl!=null&&raw.priceBrl!==''&&Number.isFinite(Number(raw.priceBrl))&&Number(raw.priceBrl)>=0?Number(raw.priceBrl):null,priceUsd:raw.priceUsd===null || raw.priceUsd==='' || raw.priceUsd===undefined?null:(Number.isFinite(Number(raw.priceUsd))&&Number(raw.priceUsd)>=0?Number(raw.priceUsd):null),imageSmall:raw.game==='Digimon'?safeUrl(raw.imageSmall)||digimonImage(raw):safeUrl(raw.imageSmall),imageLarge:raw.game==='Digimon'?digimonImage(raw):safeUrl(raw.imageLarge),originalArt:raw.originalArt?{small:safeUrl(raw.originalArt.small),large:safeUrl(raw.originalArt.large)}:null,imageBack:safeUrl(raw.imageBack),scryfallUrl:safeUrl(raw.scryfallUrl),language:String(raw.language||'Inglês').slice(0,35),condition:String(raw.condition||'Não informada').slice(0,40),foil:!!raw.foil,demo:!!raw.demo&&mypNumber(raw.acquisitionBrl)==null&&mypNumber(raw.priceBrl)==null,gradient:/^#[0-9a-fA-F]{6}$/.test(String(raw.gradient))?raw.gradient:'#6251a0',recordedAt:String(raw.recordedAt||'').slice(0,40)};
+  return {id:String(raw.id||uid()).slice(0,100),name:String(raw.name).slice(0,120),game:String(raw.game||'Outro TCG').slice(0,60),setName:String(raw.setName||'Não informada').slice(0,110),setCode:String(raw.setCode||'').slice(0,20),collectorNumber:String(raw.collectorNumber||'—').slice(0,40),rarity:String(raw.rarity||'Não informada').slice(0,50),myp:mypClean(raw.myp),acquisitionBrl:mypNumber(raw.acquisitionBrl),priceBrl:raw.priceBrl!=null&&raw.priceBrl!==''&&Number.isFinite(Number(raw.priceBrl))&&Number(raw.priceBrl)>=0?Number(raw.priceBrl):null,priceUsd:raw.priceUsd===null || raw.priceUsd==='' || raw.priceUsd===undefined?null:(Number.isFinite(Number(raw.priceUsd))&&Number(raw.priceUsd)>=0?Number(raw.priceUsd):null),imageSmall:cardImage(raw.imageSmall)||(raw.game==='Digimon'?digimonImage(raw):''),imageLarge:cardImage(raw.imageLarge)||(raw.game==='Digimon'?digimonImage(raw):''),originalArt:raw.originalArt?{small:cardImage(raw.originalArt.small),large:cardImage(raw.originalArt.large)}:null,imageBack:cardImage(raw.imageBack),scryfallUrl:safeUrl(raw.scryfallUrl),language:String(raw.language||'Inglês').slice(0,35),condition:String(raw.condition||'Não informada').slice(0,40),foil:!!raw.foil,demo:!!raw.demo&&mypNumber(raw.acquisitionBrl)==null&&mypNumber(raw.priceBrl)==null,gradient:/^#[0-9a-fA-F]{6}$/.test(String(raw.gradient))?raw.gradient:'#6251a0',recordedAt:String(raw.recordedAt||'').slice(0,40)};
 }
 function cleanLibrary(raw) {
   if(!raw || !Array.isArray(raw.binders) || raw.binders.length<1 || raw.binders.length>50) throw Error('O backup precisa ter entre 1 e 50 fichários.');
@@ -74,7 +77,7 @@ function cleanLibrary(raw) {
     if(!Array.isArray(b.slots) || b.slots.length>3600) throw Error('Há um fichário com dados inválidos ou muitas páginas.');
     const slots=b.slots.map(c=>c ? cleanCard(c):null);
     while(slots.length<18 || slots.length%18!==0) slots.push(null);
-    return {id:String(b.id||uid()).slice(0,80),name:String(b.name||`Fichário ${index+1}`).slice(0,50),color:COLORS[b.color]?b.color:'violet',customColor:hex(b.customColor),coverImage:coverImage(b.coverImage),slots};
+    return {id:String(b.id||uid()).slice(0,80),name:String(b.name||`Fichário ${index+1}`).slice(0,50),color:COLORS[b.color]?b.color:'violet',customColor:hex(b.customColor),coverImage:privateArt(b.coverImage,'covers')||coverImage(b.coverImage),slots};
   });
   return {version:1,activeBinderId:binders.some(b=>b.id===raw.activeBinderId)?raw.activeBinderId:binders[0].id,binders};
 }
@@ -102,7 +105,7 @@ function styleVars(color,b={}){const c=COLORS[color]||COLORS.violet;return `--co
 function countCards(binder){return binder.slots.filter(Boolean).length;}
 function renderSlot(card,index) {
   const number=String(index+1).padStart(3,'0');
-  const inner=card?`<div class="card-mini">${safeUrl(card.imageSmall||card.imageLarge)?`<img src="${esc(safeUrl(card.imageSmall||card.imageLarge))}" alt="${esc(card.name)}" draggable="false" loading="lazy" onerror="this.style.display='none';this.nextElementSibling?.classList.remove('is-hidden')">`:''}<div class="card-fallback ${safeUrl(card.imageSmall||card.imageLarge)?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6d55a5')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Demonstração':card.game)}</span></div>${card.foil?'<span class="foil-shine"></span>':''}</div>`:`<span class="empty-pocket"><span class="empty-plus">${svg('plus')}</span><span>Adicionar</span></span>`;
+  const inner=card?`<div class="card-mini">${(safeUrl(card.imageSmall)||safeUrl(card.imageLarge))?`<img src="${esc((safeUrl(card.imageSmall)||safeUrl(card.imageLarge)))}" alt="${esc(card.name)}" draggable="false" loading="lazy" onerror="this.style.display='none';this.nextElementSibling?.classList.remove('is-hidden')">`:''}<div class="card-fallback ${(safeUrl(card.imageSmall)||safeUrl(card.imageLarge))?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6d55a5')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Demonstração':card.game)}</span></div>${card.foil?'<span class="foil-shine"></span>':''}</div>`:`<span class="empty-pocket"><span class="empty-plus">${svg('plus')}</span><span>Adicionar</span></span>`;
   return `<button class="pocket-slot ${card?'is-filled':''}" data-slot="${index}" ${card?'draggable="true"':''} aria-label="${card?`Ver detalhes: ${esc(card.name)}`:`Adicionar carta ao espaço ${number}`}" title="${card?esc(card.name):'Adicionar carta'}">${inner}<span class="pocket-label">${number}</span></button>`;
 }
 function pageHtml(firstSlot){const b=activeBinder();return Array.from({length:PER_PAGE},(_,i)=>renderSlot(b.slots[firstSlot+i],firstSlot+i)).join('');}
@@ -207,7 +210,7 @@ function addCard(card){
 }
 function showPreview(card,x,y){
   if(window.matchMedia('(max-width: 720px)').matches || [...document.querySelectorAll('dialog')].some(d=>d.open))return;
-  const url=safeUrl(card.imageLarge||card.imageSmall);
+  const url=(safeUrl(card.imageLarge)||safeUrl(card.imageSmall));
   $('hoverPreviewContent').innerHTML=`${url?`<img src="${esc(url)}" alt="${esc(card.name)}" onerror="this.style.display='none';this.nextElementSibling?.classList.remove('is-hidden')">`:''}<div class="card-fallback ${url?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6552a0')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Carta de exemplo':card.game)}</span></div><div class="hover-caption"><strong>${esc(card.name)}</strong><span>${esc(card.demo?'Exemplo':price(brl(card)))}</span>${card.myp?.min!=null&&card.priceBrl==null?mypCredit:''}</div>`;
   $('hoverPreview').classList.add('visible');$('hoverPreview').setAttribute('aria-hidden','false');movePreview(x,y);
 }
@@ -216,7 +219,7 @@ function hidePreview(){$('hoverPreview').classList.remove('visible');$('hoverPre
 function renderDetails(){
   const card=activeBinder().slots[activeDetailSlot];if(!card){closeModal('detailsDialog');return;}
   const source=card.demo?'Exemplo ilustrativo. Não corresponde a uma impressão cadastrada.':card.scryfallUrl?`Dados da carta: <a href="${esc(card.scryfallUrl)}" target="_blank" rel="noopener noreferrer">Scryfall ${svg('external-link')}</a>`:'Cadastro criado manualmente.';
-  const img=safeUrl((detailBack&&card.imageBack)?card.imageBack:(card.imageLarge||card.imageSmall));
+  const img=(detailBack?safeUrl(card.imageBack):(safeUrl(card.imageLarge)||safeUrl(card.imageSmall)));
   const fields=[['TCG',card.game],['Coleção',card.setName],['Número',card.collectorNumber],['Raridade',card.rarity],['Estado de Conservação',card.condition],['Idioma',card.language],['Acabamento',card.foil?'Foil':'Normal'],['Espaço no fichário',String(activeDetailSlot+1).padStart(3,'0')]];
   $('detailsContent').innerHTML=`<div class="details-layout"><div class="details-art">${img?`<img src="${esc(img)}" alt="${esc(card.name)}" onerror="this.style.display='none';this.nextElementSibling?.classList.remove('is-hidden')">`:''}<div class="card-fallback ${img?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6552a0')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Prévia ilustrativa':card.game)}</span></div></div><div class="details-data"><div class="details-data-top"><div><div class="modal-eyebrow">FICHA DA CARTA</div><h2 id="detailsDialogTitle">${esc(card.name)}</h2><p class="details-sub">${esc(card.setName||'Sem coleção')}</p></div><button class="close-button" data-close="detailsDialog" aria-label="Fechar">${svg('x')}</button></div><div class="detail-price"><small>${card.priceBrl!=null?'PREÇO INFORMADO · BRL':card.myp?.min!=null?'MYP CARDS · BRL':'REFERÊNCIA CONVERTIDA · BRL'}</small><strong>${esc(card.demo?'Demonstração':price(brl(card)))}</strong></div>${acquisitionPanel(card)}${mypPanel(card)}<div class="detail-grid">${fields.map(([label,value])=>`<div class="detail-field"><small>${esc(label)}</small><strong${label==='Espaço no fichário'?' id="detailSlotNumber"':''}>${esc(value||'Não informado')}</strong></div>`).join('')}</div><div class="detail-actions"><button class="button button-primary" id="editCardButton">${svg('pencil')} Editar</button>${card.imageBack?`<button class="button button-ghost" id="flipCardFace">${svg('refresh-cw')} Virar</button>`:''}<button class="button button-danger" id="removeCardButton">${svg('trash')} Remover</button></div><div class="details-source">${source}</div></div></div>`;
   if(card.myp&&!card.demo&&card.game==='Magic: The Gathering')mypWidget(card);
@@ -231,8 +234,10 @@ function openBinder(mode){
   renderPicker('binderModalColors',pendingBinderColor,'modal-color');showModal('binderDialog');
 }
 function exportBackup(){
+  const partial=state.binders.some(b=>privateArt(b.coverImage,'covers')||b.slots.some(c=>c&&[c.imageSmall,c.imageLarge,c.imageBack,c.originalArt?.small,c.originalArt?.large].some(v=>privateArt(v,'cards'))));
+  if(partial&&!confirm('Algumas imagens estão indisponíveis. Este arquivo de recuperação preserva referências, mas não é um backup portátil importável. Exportar mesmo assim?'))return;
   const blob=new Blob([JSON.stringify({...state,exportedAt:new Date().toISOString()},null,2)],{type:'application/json'});
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`cardfolio-backup-${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('Backup JSON exportado.');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`cardfolio-${partial?'recuperacao':'backup'}-${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast(partial?'Arquivo de recuperação exportado (imagens pendentes).':'Backup JSON exportado.');
 }
 async function importBackup(file){
   if(!file)return;
@@ -248,7 +253,7 @@ async function importBackup(file){
 }
 
 const artDraft={manual:null,edit:null};
-function resetArt(mode,card=null){artDraft[mode]=null;$(mode+'ArtFile').value='';$(mode+'ArtPreview').src=card?.imageLarge||card?.imageSmall||'';$(mode+'ArtPreview').hidden=!card?.imageLarge&&!card?.imageSmall;}
+function resetArt(mode,card=null){artDraft[mode]=null;$(mode+'ArtFile').value='';const src=safeUrl(card?.imageLarge)||safeUrl(card?.imageSmall);$(mode+'ArtPreview').src=src;$(mode+'ArtPreview').hidden=!src;}
 function setArtDraft(mode,value){artDraft[mode]=value;const p=$(mode+'ArtPreview');p.src=value||'';p.hidden=!value;}
 async function compressCardArt(file){if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10000000)throw Error('Use JPG, PNG ou WebP de até 10 MB.');const url=URL.createObjectURL(file);try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url;});const canvas=document.createElement('canvas');for(const size of [700,550,400]){const scale=Math.min(1,size/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);for(const q of [.85,.7,.55]){const data=safeUrl(canvas.toDataURL('image/jpeg',q));if(data)return data;}}throw Error('Imagem muito grande.');}finally{URL.revokeObjectURL(url);}}
 function applyCardArt(c,value,restore=false){if(restore){if(c.originalArt){c.imageSmall=c.originalArt.small;c.imageLarge=c.originalArt.large;c.originalArt=null;}return;}if(!c.originalArt)c.originalArt={small:c.imageSmall||'',large:c.imageLarge||''};c.imageSmall=c.imageLarge=value;}
@@ -354,7 +359,7 @@ function setupEvents(){
   $('searchInput').addEventListener('input',e=>searchDebounced(e.target.value));
   $('searchResults').addEventListener('click',e=>{const node=e.target.closest('[data-result]');if(node&&searchResults[Number(node.dataset.result)])addCard(searchResults[Number(node.dataset.result)].normalized||normalizeScryfall(searchResults[Number(node.dataset.result)]));});
   for(const mode of ['manual','edit']){$(mode+'ArtFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;const form=$(mode+'Form'),submit=form.querySelector('button[type=submit]');if(submit)submit.disabled=true;try{setArtDraft(mode,await compressCardArt(file));form.elements.namedItem('imageLarge').value='';}catch(err){toast(err.message||'Imagem inválida.','error');}finally{if(submit)submit.disabled=false;}});}
- $('restoreArt').addEventListener('click',()=>{const c=activeBinder().slots[activeDetailSlot];if(!c?.originalArt){toast('Não há imagem original registrada.','error');return;}setArtDraft('edit',c.originalArt.large||c.originalArt.small);artDraft.edit='restore';$('editForm').elements.namedItem('imageLarge').value='';});
+ $('restoreArt').addEventListener('click',()=>{const c=activeBinder().slots[activeDetailSlot];if(!c?.originalArt){toast('Não há imagem original registrada.','error');return;}if(privateArt(c.originalArt.large,'cards')||privateArt(c.originalArt.small,'cards')){toast('Imagem original indisponível. Sincronize ou recupere o arquivo original antes de restaurar.','error');return;}setArtDraft('edit',c.originalArt.large||c.originalArt.small);artDraft.edit='restore';$('editForm').elements.namedItem('imageLarge').value='';});
  $('manualForm').addEventListener('submit',e=>{
     e.preventDefault();const data=new FormData(e.target);const raw=Object.fromEntries(data.entries());
     if(raw.imageLarge && !safeUrl(raw.imageLarge)){toast('Use uma URL de imagem com HTTPS.','error');return;}
