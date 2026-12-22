@@ -89,3 +89,6 @@ Mobile: largura fluida, câmera enquadrada e setas abaixo do fichário. Desktop 
 
 ## V9.0.1 — Database Foundation
 Base opcional Supabase, sem login ou sincronização no frontend. Execute `supabase/001_library.sql` uma vez em um projeto novo. Configure `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` na Vercel (nunca uma chave secreta). Após redeploy, `/api/cloud-status` verifica apenas o endpoint Auth, não a tabela nem as políticas. O armazenamento local permanece intacto. A tabela guarda um snapshot JSON por usuário com RLS e revisão automática; migração, conflitos e imagens em Storage serão tratados em versões posteriores.
+
+### V9.0.2 — Account & Authentication
+Optional account dialog using Supabase Auth via pinned supabase-js CDN module. Configure Authentication URL Configuration: Site URL and allowed redirect URL `https://cardfolio-vercel.vercel.app/`. Enable email provider and email confirmation. Existing Vercel variables are reused; `/api/auth-config` returns only the public project URL and publishable key. No SQL migration or collection upload in this release. Local collections remain visible to anyone using the same browser profile, independent of account. Test email delivery, recovery, session and mobile UI in production; default Supabase email service may restrict recipients/rate. CDN failure leaves local mode available.

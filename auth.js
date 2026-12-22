@@ -1,0 +1,61 @@
+// Independent of the local collection. No database writes in V9.0.2.
+const $=id=>document.getElementById(id);
+const dialog=$('accountDialog'), form=$('accountForm');
+const fields=form.elements;
+let client, session=null, mode='login', busy=false, recovery=false;
+const redirect=location.origin+'/';
+const message=t=>{$('accountMessage').textContent=t;};
+function render(next=mode){
+  mode=next;
+  const signed=!!session&&!recovery, reset=mode==='reset', register=mode==='register', change=mode==='change';
+  $('accountTitle').textContent=signed?'Minha conta':change?'Nova senha':reset?'Recuperar senha':register?'Criar conta':'Entrar';
+  $('accountButton').textContent=session?'Minha conta ✓':'Minha conta';
+  $('accountNotice').textContent=(signed?`Conectado como ${session.user.email||'usuário'}. `:'')+'Nesta versão, suas cartas permanecem neste dispositivo, mesmo após entrar ou sair da conta.';
+  $('accountTabs').hidden=signed||change;
+  $('accountLogin').setAttribute('aria-pressed',String(mode==='login'));
+  $('accountRegister').setAttribute('aria-pressed',String(register));
+  form.hidden=signed;
+  for(const [name,row,show] of [['name','accountNameRow',register],['email','accountEmailRow',!change],['password','accountPasswordRow',!reset],['confirm','accountConfirmRow',register||change]]){
+    $(row).hidden=!show;fields[name].disabled=!show;fields[name].required=show;
+  }
+  fields.password.autocomplete=register||change?'new-password':'current-password';
+  fields.password.minLength=register||change?8:0;
+  $('accountSubmit').textContent=change?'Salvar nova senha':reset?'Enviar link':register?'Criar conta':'Entrar';
+  $('accountSubmit').disabled=!client||busy;
+  $('accountReset').hidden=signed||change||reset;
+  $('accountLogout').hidden=!session;
+  $('accountLogout').disabled=busy;
+  $('accountGuest').textContent=signed||change?'Fechar':'Continuar sem conta';
+}
+function switchMode(next){if(busy||recovery)return;form.reset();message('');render(next);}
+function open(){if(!dialog.open)dialog.showModal();render();}
+$('accountButton').onclick=open;
+$('accountClose').onclick=$('accountGuest').onclick=()=>dialog.close();
+$('accountLogin').onclick=()=>switchMode('login');$('accountRegister').onclick=()=>switchMode('register');$('accountReset').onclick=()=>switchMode('reset');
+dialog.addEventListener('close',()=>{fields.password.value='';fields.confirm.value='';});
+async function run(action){if(busy||!client)return;busy=true;render();try{await action();}catch{message('Não foi possível concluir. Confira os dados, a conexão e tente novamente.');}finally{busy=false;fields.password.value='';fields.confirm.value='';render();}}
+form.addEventListener('submit',e=>{e.preventDefault();run(async()=>{
+  const email=fields.email.value.trim(),password=fields.password.value;
+  if((mode==='register'||mode==='change')&&(password.length<8||password!==fields.confirm.value)){message('Use pelo menos 8 caracteres e confirme a mesma senha.');return;}
+  if(mode==='register'){
+    const name=fields.name.value.trim();if(!name){message('Informe seu nome.');return;}
+    const {data,error}=await client.auth.signUp({email,password,options:{data:{name},emailRedirectTo:redirect}});if(error)throw error;
+    message(data.session?'Conta criada.':'Confira seu e-mail para confirmar o cadastro.');
+  }else if(mode==='reset'){
+    const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:redirect});if(error)throw error;message('Se o endereço estiver cadastrado, confira seu e-mail.');
+  }else if(mode==='change'){
+    if(!recovery||!session)throw Error();const {error}=await client.auth.updateUser({password});if(error)throw error;recovery=false;mode='login';message('Senha atualizada.');
+  }else{
+    const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;message('Login realizado.');
+  }
+});});
+$('accountLogout').onclick=()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;session=null;recovery=false;mode='login';form.reset();message('Você saiu da conta. A coleção local foi preservada.');});
+render();message('Conectando ao serviço de contas…');
+try{
+  const response=await fetch('/api/auth-config',{cache:'no-store'});if(!response.ok)throw Error();
+  const config=await response.json();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.url)||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.key))throw Error();
+  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+  client=createClient(config.url,config.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit',storageKey:'cardfolio-auth-v9'}});
+  client.auth.onAuthStateChange((event,current)=>{session=current;if(event==='PASSWORD_RECOVERY'){recovery=true;mode='change';open();message('Escolha uma nova senha.');}if(event==='SIGNED_OUT'){recovery=false;mode='login';}render();});
+  render();if(!recovery)message('');
+}catch{message('Serviço de contas indisponível. Você pode continuar usando a coleção local.');}
