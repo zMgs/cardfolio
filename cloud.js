@@ -60,7 +60,7 @@ export function cloudLibrary(client, ui, storage=sessionStorage, merge=null, cod
       }
       status('Coleção salva na nuvem');ui.saved?.();return true;
     })();
-    try{return await running;}finally{running=null;}
+    try{return await running;}finally{running=null;ui.idle?.();}
   }
   async function sync(){
     if(!ready)return false;
@@ -80,12 +80,12 @@ export function cloudLibrary(client, ui, storage=sessionStorage, merge=null, cod
       }
       status('Coleção salva na nuvem');ui.saved?.();return true;
     }catch{if(generation===before&&!pending&&!running)status('Falha ao sincronizar. Coleção atual preservada.');return false;}})();
-    try{return await reading;}finally{reading=null;}
+    try{return await reading;}finally{reading=null;ui.idle?.();}
   }
   async function migrate(){
     if(!codec||!ready||blocked||pending||running||ui.canReplace?.()===false)return false;
     if(!await sync()||pending||running||ui.canReplace?.()===false)return false;
     change(base);return flush();
   }
-  return {start,change,flush,sync,migrate,retry:()=>{blocked=false;return flush();},dirty:()=>!!pending||!!running};
+  return {start,change,flush,sync,migrate,retry:()=>{blocked=false;return flush();},dirty:()=>!!pending||!!running,cleanupReady:(expected)=>ready&&!blocked&&!pending&&!running&&!reading&&revision!==null&&(expected==null||revision===expected)};
 }

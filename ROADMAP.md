@@ -124,3 +124,9 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - Publicação com controle de revisão e aposentadoria serializadas; fallback inline e gravação CAS se RPC indisponível. Não há garantia de recuperação de imagem sem bytes locais, nem de compatibilidade concorrente com abas antigas.
 - Requer `supabase/004_safe_storage_lifecycle.sql` após 003. `supabase/disable_safe_cleanup.sql` é contingência opcional, não migração normal. 16 scripts Node aprovados; SQL e Storage/RLS reais ainda pendentes.
 - Antes da V9.0.6, homologar recuperação, prévia, limpeza manual e concorrência em conta secundária. Limpeza automática só após validação real.
+
+### V9.0.5.4 — Automatic Storage Lifecycle
+- V9.0.5.3: limpeza manual validada no banco (carta e capa órfãs removidas, capa da outra conta preservada), sem declaração de homologação integral de RLS ou concorrência.
+- Candidata: ativação explícita por conta/navegador, ciclo de manutenção a cada 60 segundos com site visível, online e sem pendências, limite de 25 objetos e idade mínima de upload de 10 minutos. Contagem regressiva e atualização periódica do painel. Reutiliza autorização 004; sem novo gatilho de salvamento. Em remoção incerta, desativa automática. Sem cron de servidor.
+- Requer 005 (somente extensão da prévia), 17 scripts Node aprovados. Testar primeiro em conta secundária, incluindo reabertura em ambos os dispositivos após limpeza, edição durante ciclo, originais e compartilhadas, backup, desligamento da opção e falhas. SQL, navegador, Storage e RLS reais pendentes. Não apagar arquivos pelo painel administrativo. Contingência: `disable_safe_cleanup.sql`.
+- Próximas: V9.0.6 Security & Privacy (auditoria RLS e corrida entre dispositivos), V9.0.7 Social Login, V9.0.8 Account Experience, V10.0 Public Collection & Sharing.

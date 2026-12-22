@@ -1,4 +1,4 @@
-// V9.0.5.3. Explicit manual GC, separate from collection saves.
+// V9.0.5.4. Manual and opt-in automatic GC, separate from collection saves.
 // Save publication serializes with retirement; fallback keeps hydrated image bytes inline.
 export function safeStorage(client,owner){
  const valid=p=>typeof p==='string'&&p.startsWith(owner+'/')&&/^[0-9a-f-]+\/(cards|covers)\/[a-f0-9]{64}(-[1-9][0-9]*)?\.jpg$/.test(p);
@@ -9,6 +9,7 @@ export function safeStorage(client,owner){
  async function preview(){
   const {data,error}=await bounded(()=>client.rpc('cardfolio_safe_storage_preview'));
   if(error||!data||!isRevision(data.revision)||!Array.isArray(data.paths)||data.paths.length>25||data.paths.some(p=>!valid(p))||new Set(data.paths).size!==data.paths.length||!['files','bytes','cardsBytes','coversBytes','unusedFiles','unusedBytes','eligibleFiles'].every(k=>Number.isFinite(data[k])&&data[k]>=0))throw Error('Verificação de armazenamento indisponível.');
+  if(data.nextEligibleInSeconds!=null&&(!Number.isFinite(data.nextEligibleInSeconds)||data.nextEligibleInSeconds<0||data.nextEligibleInSeconds>600))throw Error('Tempo de elegibilidade inválido.');
   return data;
  }
  async function clean(plan,canClean=()=>true){
@@ -21,7 +22,7 @@ export function safeStorage(client,owner){
    if(error||!Array.isArray(data)||data.some(p=>!valid(p)||!plan.paths.includes(p))||new Set(data).size!==data.length)throw Error('A coleção mudou ou a autorização falhou. Atualize e tente novamente.');
    if(!canClean())throw Error('Limpeza interrompida. Nenhum pedido de exclusão enviado.');
    let removed=0,failed=false;
-   if(data.length){try{const response=await client.storage.from('cardfolio-images').remove(data);if(response.error)failed=true;else if(Array.isArray(response.data))removed=response.data.filter(o=>data.includes(o?.name)).length;else failed=true;}catch{failed=true;}}
+   if(data.length){try{const response=await bounded(()=>client.storage.from('cardfolio-images').remove(data),15000);if(response.error)failed=true;else if(Array.isArray(response.data))removed=response.data.filter(o=>data.includes(o?.name)).length;else failed=true;}catch{failed=true;}}
    let after=null;try{after=await preview();}catch{failed=true;}
    return {requested:data.length,removed,failed:failed||removed!==data.length,after};
   }finally{running=false;}
