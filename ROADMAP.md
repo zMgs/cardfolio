@@ -174,3 +174,11 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - [ ] Execute migrations and audit in Supabase, validate two-account isolation, deploy and homologate on desktop/mobile.
 - [ ] Account deletion with identity confirmation and safe storage/data removal, email changes, identity management and additional preferences; separate review before public profiles.
 - [ ] V10.0 Public Collection & Sharing: explicit opt-in privacy, public schema and sharing controls.
+
+### V9.0.8.1 — Profile & Mobile Modal Fix
+- V9.0.8: 34/36 checks marked approved by user; explicit photo removal unclear, MYP Cards regression unmarked, mobile background scroll reported. SQL creation/audit/isolation marked approved.
+- [x] Add explicit photo removal action (initials after profile save), preserve previous valid draft on failed upload.
+- [x] Lock background scroll for all native dialogs; keep internal scroll, restore original page position, support stacked dialogs.
+- [x] 21 JS suites and browser fixtures (profile/Google layout and modal gesture regressions) passed locally.
+- [ ] Homologate photo removal, modal behavior on real devices, and MYP Cards regression.
+- [ ] V9.0.8.2 or next dedicated Account Management & Data Control phase: safe account deletion and identity confirmation; scope/version to be confirmed separately. V10.0 public sharing after privacy review.

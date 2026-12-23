@@ -56,3 +56,9 @@
   #bookPerspective:not(.webgl-active) .pocket-grid{padding:4px;gap:3px}
   #bookPerspective:not(.webgl-active) .pocket-slot{padding:1px}
 }
+
+/* V9.0.8.1 — prevent background scroll while any native dialog is open. */
+html.modal-scroll-locked{overflow:hidden;overscroll-behavior:none;scroll-behavior:auto}
+html.modal-scroll-locked body{position:fixed;top:var(--modal-scroll-top,0px);left:var(--modal-scroll-left,0px);width:100%;overflow:hidden;overscroll-behavior:none}
+dialog.modal{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+dialog.modal::backdrop{touch-action:none}
