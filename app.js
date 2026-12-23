@@ -53,7 +53,21 @@ function mypPanel(c){if(c.demo||c.game!=='Magic: The Gathering')return '';const 
 function mypManual(){const c=activeBinder().slots[activeDetailSlot];if(!c)return;const input=prompt('Cole o ID ou a URL HTTPS do produto Magic no MYP Cards.',c.myp?String(c.myp.id):'');if(input===null)return;const id=mypId(input);if(!id){alert('ID ou URL de produto Magic inválido.');return;}if(!confirm(`Confirme no marketplace se o ID ${id} corresponde a ${c.name} — ${c.setName} — nº ${c.collectorNumber}. O vínculo é manual e não altera o preço. Continuar?`))return;const old=c.myp;c.myp=old?.id===id?old:mypClean({id,min:null,avg:null,checkedAt:''});if(!persist()){c.myp=old;return;}render();renderDetails();}
 let mypBusy=false;
 async function mypLookup(){if(mypBusy)return;const c=activeBinder().slots[activeDetailSlot], out=$('mypResults');if(!c||!out)return;mypBusy=true;out.textContent='Consultando…';try{const r=await fetch('/api/mypcards?q='+encodeURIComponent(c.name),{signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Consulta indisponível');if(!Array.isArray(d.cards))throw Error('Resposta inválida');if(activeBinder().slots[activeDetailSlot]!==c||!$('detailsDialog').open)return;out.textContent='Confirme a impressão correta (edição e número).';for(const item of d.cards){const m=mypClean({id:item.internal_code,min:item.min_price,avg:item.avg_price,checkedAt:d.checkedAt});if(!m)continue;const b=document.createElement('button');b.className='button button-ghost';b.style.display='block';b.textContent=[item.name_en||item.name_pt,item.edition_en||item.edition_pt,item.edition_code,item.card_code,price(m.min)].filter(Boolean).join(' · ');b.onclick=()=>{if(activeBinder().slots[activeDetailSlot]!==c)return;if(!window.confirm('Vincular esta impressão? A cotação não distingue conservação, idioma ou foil.'))return;const old=c.myp;c.myp=m;if(!persist()){c.myp=old;return;}render();renderDetails();};out.appendChild(b);if(Array.isArray(item.prices)){const details=document.createElement('small');details.style.display='block';details.textContent=item.prices.map(p=>[p.language,p.printing,price(mypNumber(p.min_price))].filter(Boolean).join(' · ')).join(' | ');out.appendChild(details);}}if(!d.cards.length)out.textContent='Nenhuma carta encontrada.';}catch(e){out.textContent='Consulta automática indisponível. O widget e o vínculo manual continuam disponíveis. '+(e.message.includes('HTTP')?e.message:'Tente novamente mais tarde.');}finally{mypBusy=false;}}
-function mypWidget(c){const host=$('mypWidget');if(!host||!c?.myp)return;const id=c.myp.id;if(!Number.isSafeInteger(id)||id<=0)return;const frame=document.createElement('iframe');frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';frame.title='Cotação oficial MYP Cards (isolada)';frame.src='./myp-widget.html?id='+encodeURIComponent(id);frame.style.cssText='width:100%;height:240px;border:0;display:block;';host.replaceChildren(frame);}
+const MYP_WIDGET_ORIGIN = 'https://cardfolio-myp-widget.vercel.app';
+function mypWidget(c){
+ const host=$('mypWidget');if(!host||!c?.myp)return;
+ const id=c.myp.id;if(!Number.isSafeInteger(id)||id<=0)return;
+ // Never allow scripts + same-origin on the authenticated application's own origin.
+ const url=new URL('/',MYP_WIDGET_ORIGIN);
+ if(url.protocol!=='https:'||url.origin===location.origin){host.textContent='Origem do widget inválida. Use o link do marketplace.';return;}
+ url.searchParams.set('id',String(id));
+ const frame=document.createElement('iframe');
+ frame.setAttribute('sandbox','allow-scripts allow-same-origin');
+ frame.referrerPolicy='no-referrer';frame.title='Cotação oficial MYP Cards (origem independente)';
+ frame.src=url.href;frame.style.cssText='width:100%;height:240px;border:0;display:block;';
+ const help=document.createElement('small');help.textContent='Se a cotação não carregar, use Recarregar widget ou o link do marketplace abaixo.';
+ host.replaceChildren(frame,help);
+}
 
 function price(v) { return Number.isFinite(Number(v)) && v!=='' && v!=null ? currency.format(Number(v)) : 'Não informado'; }
 function blankSlots(n=36) { return Array(n).fill(null); }

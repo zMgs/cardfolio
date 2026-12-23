@@ -142,3 +142,9 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - [ ] Teste Chromium real do widget, recuperação de senha, cabeçalhos e regressões no deployment.
 - [ ] Auditoria de vulnerabilidades das dependências CDN, rate limiting distribuído, revisão de sessão/rascunhos e política jurídica completa (inclui contato e exclusão de conta).
 - [ ] Homologação V9.0.6 antes do Google OAuth V9.0.7.
+
+### V9.0.6.1 — MYP Cards Compatibility Fix
+- Auditoria Supabase 15/15 e teste de isolamento PASS informados; recuperação de senha validada. Limpeza automática removeu o arquivo de teste; limpeza manual não repetida nesta rodada.
+- Widget externo em origem própria, CSP restrita, nenhum acesso à sessão do Cardfolio.
+- [ ] Publicar e verificar projeto independente.
+- [ ] Homologar widget real desktop/mobile e regressão antes de V9.0.7.
