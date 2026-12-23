@@ -16,14 +16,18 @@ with sync_playwright() as p:
         page=browser.new_page(viewport={'width':width,'height':800});page.route('https://**/*',lambda route:route.abort());page.set_content(fixture)
         page.evaluate('''async module=>{const {accountCenter}=await import(module);let stored=null;window.u={id:'A',email:'a@example.test',email_confirmed_at:'now',user_metadata:{name:'Teste A'},identities:[{provider:'email'},{provider:'google',identity_data:{picture:'https://lh3.googleusercontent.com/test'}}]};const client={from(t){if(t!=='cardfolio_profiles')throw Error(t);const q={select(){return q},eq(k,v){if(v!==window.u.id)throw Error('owner');return q},maybeSingle:async()=>({data:stored}),upsert(v){if(v.user_id!==window.u.id)throw Error('owner');stored=v;return q},single:async()=>({data:stored})};return q;},auth:{resetPasswordForEmail:async()=>({})}};window.center=accountCenter({getSession:()=>({user:window.u}),getClient:()=>client,isReady:()=>!!window.u,isBusy:()=>false,redirect:'https://cardfolio-vercel.vercel.app/',dialog:document.getElementById('accountDialog'),summary:()=>({binders:2,cards:5,occupied:5,capacity:36})});await center.refresh();}''',module)
         assert page.locator('#profileName').inner_text()=='Teste A';assert page.locator('#profileCards').text_content()=='5'
-        page.locator('#profileNameInput').fill('Nome editado');page.locator('#profileForm button').click();page.wait_for_function("document.getElementById('profileName').textContent==='Nome editado'")
+        page.locator('#profileNameInput').fill('Nome editado');page.locator('#profileForm button[type=submit]').click();page.wait_for_function("document.getElementById('profileName').textContent==='Nome editado'")
         # Generate a valid PNG and use the real compression module through the file input.
         if width==375:
             data=page.evaluate("()=>{const c=document.createElement('canvas');c.width=400;c.height=300;const x=c.getContext('2d');x.fillStyle='#8b5cf6';x.fillRect(0,0,400,300);return c.toDataURL('image/png').split(',')[1]}")
             page.locator('#profileMode').select_option('custom');page.locator('#profileFile').set_input_files({'name':'foto.png','mimeType':'image/png','buffer':base64.b64decode(data)})
             page.wait_for_function("document.getElementById('profileMessage').textContent.includes('Foto pronta')")
-            page.locator('#profileForm button').click();page.wait_for_function("document.getElementById('profileAvatar').naturalWidth===256")
-            page.locator('#profileMode').select_option('initials');page.locator('#profileForm button').click();page.wait_for_function("document.getElementById('profileAvatar').hidden")
+            page.locator('#profileForm button[type=submit]').click();page.wait_for_function("document.getElementById('profileAvatar').naturalWidth===256")
+            assert page.locator('#profileRemove').is_visible()
+            page.locator('#profileRemove').click();assert page.locator('#profileMode').input_value()=='initials';assert page.locator('#profileRemove').is_hidden()
+            assert page.locator('#profileAvatar').is_visible(), 'removal requires save'
+            page.locator('#profileForm button[type=submit]').click();page.wait_for_function("document.getElementById('profileAvatar').hidden")
+            page.evaluate('()=>center.refresh()');assert page.locator('#profileMode').input_value()=='initials';assert not page.locator('#profileAvatar').get_attribute('src')
         for details in page.locator('.account-section').all(): details.evaluate('(e)=>e.open=true')
         assert page.locator('#accountDialog').evaluate('(e)=>e.scrollWidth<=e.clientWidth'),width
         page.evaluate('()=>{window.u=null;center.render()}');assert page.locator('#accountCenter').is_hidden();assert not page.locator('#profileAvatar').get_attribute('src')
