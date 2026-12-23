@@ -1,0 +1,39 @@
+const assert=require('node:assert/strict');const fs=require('node:fs');const handler=require('../api/account-deletion');
+const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222',token='a'.repeat(35),proofToken='b'.repeat(35),secret='sb_secret_test',pub='sb_publishable_test',origin='https://cardfolio-vercel.vercel.app';
+Object.assign(process.env,{SUPABASE_URL:'https://example.supabase.co',SUPABASE_PUBLISHABLE_KEY:pub,SUPABASE_ACCOUNT_ADMIN_KEY:secret,CARDFOLIO_ACCOUNT_DELETION:'enabled',CARDFOLIO_DELETION_TEST_USER:owner});
+const user={id:owner,email:'a@example.test',email_confirmed_at:'now'};
+let state='none',paths=[],calls=[],failRemove=false,wrongProof=false,wrongPaths=false,failAdmin=false;
+const response=(v,status=200)=>new Response(status===204?null:JSON.stringify(v),{status,headers:{'Content-Type':'application/json'}});
+global.fetch=async(url,o)=>{assert.equal(o.redirect,'error');assert.equal(new URL(url).origin,'https://example.supabase.co');const p=new URL(url).pathname,b=o.body?JSON.parse(o.body):null;calls.push(p);
+ if(p==='/auth/v1/user'){assert.equal(o.headers.apikey,pub);assert.equal(o.headers.Authorization,'Bearer '+token);return response(user);}
+ if(p==='/auth/v1/otp'){assert.equal(o.headers.apikey,pub);assert.deepEqual(b,{email:user.email,create_user:false});return response({});}
+ if(p==='/auth/v1/verify'){assert.equal(o.headers.apikey,pub);assert.equal(b.email,user.email);if(b.token!=='123456')return response({},403);return response({user:{id:wrongProof?other:owner},access_token:proofToken});}
+ if(p==='/auth/v1/logout'){assert.equal(o.headers.Authorization,'Bearer '+proofToken);assert.equal(new URL(url).searchParams.get('scope'),'local');return response(null,204);}
+ assert.equal(o.headers.apikey,secret);assert(!o.headers.Authorization);
+ if(p.endsWith('/cardfolio_deletion_step')){assert.equal(b.p_owner,owner);switch(b.p_action){case 'begin':state='waiting';break;case 'cancel':if(state==='waiting')state='none';break;case 'claim':if(state==='none')return response({state});if(state==='waiting')return response({state,ready_at:'2027-01-01'});state='deleting';return response({state:'claimed'});case 'release':assert(b.p_lease);break;}return response({state});}
+ if(p.endsWith('/cardfolio_deletion_files')){assert.equal(b.p_owner,owner);assert(b.p_lease);return response(wrongPaths?[other+'/cards/a.jpg']:paths.slice(0,50));}
+ if(p==='/storage/v1/object/cardfolio-images'){assert.equal(o.method,'DELETE');assert(b.prefixes.every(x=>x.startsWith(owner+'/')));if(failRemove)return response({},500);paths=paths.filter(x=>!b.prefixes.includes(x));return response([]);}
+ if(p==='/auth/v1/admin/users/'+owner){assert.equal(o.method,'DELETE');assert.equal(paths.length,0);assert.equal(b.should_soft_delete,false);if(failAdmin)return response({},500);return response({});}
+ throw Error('unexpected '+p);
+};
+const invoke=async(body,headers={origin,authorization:'Bearer '+token},method='POST')=>{let r={setHeader(k,v){assert.equal(k,'Cache-Control');assert.equal(v,'no-store');},status(n){this.code=n;return this;},json(b){this.body=b;return this;}};await handler({body,headers,method},r);return r;};
+(async()=>{
+ assert.equal((await invoke({action:'finish',confirmation:'EXCLUIR',user_id:other})).code,400);assert.equal(calls.length,0);
+ assert.equal((await invoke({action:'status'},{origin:'https://evil.test',authorization:'Bearer '+token})).code,403);assert.equal(calls.length,0);
+ process.env.CARDFOLIO_ACCOUNT_DELETION='disabled';assert.equal((await invoke({action:'status'})).body.state,'disabled');assert.equal((await invoke({action:'finish',confirmation:'EXCLUIR'})).code,503);state='waiting';assert.equal((await invoke({action:'status'})).body.state,'waiting');assert.equal((await invoke({action:'cancel'})).body.state,'disabled');calls=[];process.env.CARDFOLIO_ACCOUNT_DELETION='enabled';
+ assert.equal((await invoke({action:'status'},{origin})).code,401);assert.equal(calls.length,0);
+ process.env.CARDFOLIO_DELETION_TEST_USER=other;assert.equal((await invoke({action:'status'})).body.state,'disabled');assert.equal((await invoke({action:'send'})).code,403);process.env.CARDFOLIO_DELETION_TEST_USER=owner;
+ assert.equal((await invoke({action:'send'})).body.state,'code_sent');assert.equal(state,'none');
+ assert.equal((await invoke({action:'begin',code:'000000',confirmation:'EXCLUIR'})).code,403);assert.equal(state,'none');
+ wrongProof=true;assert.equal((await invoke({action:'begin',code:'123456',confirmation:'EXCLUIR'})).code,403);assert.equal(state,'none');wrongProof=false;
+ assert.equal((await invoke({action:'begin',code:'123456',confirmation:'EXCLUIR'})).body.state,'waiting');assert.equal((await invoke({action:'finish',confirmation:'EXCLUIR'})).body.state,'waiting');assert(!calls.includes('/storage/v1/object/cardfolio-images'));
+ assert.equal((await invoke({action:'cancel'})).body.state,'none');assert.equal((await invoke({action:'finish',confirmation:'EXCLUIR'})).body.state,'none');
+ state='deleting';paths=[owner+'/cards/x.jpg',owner+'/covers/y.jpg'];wrongPaths=true;assert.equal((await invoke({action:'finish',confirmation:'EXCLUIR'})).code,503);assert.equal(paths.length,2);assert(!calls.includes('/storage/v1/object/cardfolio-images'));wrongPaths=false;
+ failRemove=true;assert.equal((await invoke({action:'finish',confirmation:'EXCLUIR'})).code,503);assert(!calls.includes('/auth/v1/admin/users/'+owner));assert.equal(paths.length,2);failRemove=false;
+ paths=Array.from({length:51},(_,i)=>owner+'/cards/'+i+'.jpg');assert.equal((await invoke({action:'finish',confirmation:'EXCLUIR'})).body.state,'deleting');assert.equal(paths.length,1);assert(!calls.includes('/auth/v1/admin/users/'+owner));
+ failAdmin=true;assert.equal((await invoke({action:'finish',confirmation:'EXCLUIR'})).code,503);assert.equal(paths.length,0);failAdmin=false;assert.equal((await invoke({action:'finish',confirmation:'EXCLUIR'})).body.state,'deleted');
+ const {personalExport}=await import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync(require('node:path').join(__dirname,'../account-data.js'))).toString('base64'));
+ const data=personalExport({...user,access_token:'secret_token',identities:[{provider:'google',identity_data:{secret:'hidden'}}]}, {display_name:'Teste',avatar_mode:'initials',avatar_data:null,hidden:'ignored'}, {version:1,binders:[{image:'cf-image:v1:unavailable'}]},true);assert(data.notes.unavailablePrivateImages&&data.notes.pendingLocalChanges);assert(!JSON.stringify(data).includes('secret_token'));assert(!JSON.stringify(data).includes('hidden'));assert.deepEqual(data.account.providers,['google']);
+ const sql=fs.readFileSync(require('node:path').join(__dirname,'../supabase/013_account_deletion.sql'),'utf8');assert(!/delete\s+from\s+storage\.objects/i.test(sql));assert.match(sql,/TO service_role/);assert.match(sql,/cardfolio_account_writable\(\)/);assert.match(sql,/ON DELETE CASCADE/);
+ console.log('OK: deletion feature gate, origin, authorization, verified OTP, account binding, cancel, grace, batch, failure recovery, export sanitization (mock/static).');
+})().catch(e=>{console.error(e);process.exitCode=1;});
