@@ -32,28 +32,29 @@ module.exports=async(req,res)=>{
  const owner=user.id, allowed=globalMode||(restricted&&owner.toLowerCase()===testOwner.toLowerCase());
  if(!allowed&&!['status','cancel'].includes(action))return out(403,{error:'disabled_for_account'});
  const rpc=(name,data)=>call('/rest/v1/rpc/'+name,{method:'POST',key:secret,data});
- const step=(a,lease=null)=>rpc('cardfolio_deletion_step',{p_owner:owner,p_action:a,p_lease:lease});
- const files=lease=>rpc('cardfolio_deletion_files',{p_owner:owner,p_lease:lease});
+ const step=async(a,lease=null)=>{const result=await rpc('cardfolio_deletion_step_v85',{p_owner:owner,p_action:a,p_lease:lease});if(typeof result?.deletion_enabled!=='boolean')throw Error('central gate unavailable');return {...result,deletion_enabled:allowed&&result.deletion_enabled};};
+ const files=lease=>rpc('cardfolio_deletion_files_v85',{p_owner:owner,p_lease:lease});
  let lease=null,deleted=false;
  try{
-  if(action==='status'){const status=await step('status');return out(200,!allowed&&status.state==='none'?{state:'disabled'}:status);}
+  if(action==='status'){const status=await step('status');return out(200,!status.deletion_enabled&&status.state==='none'?{state:'disabled',deletion_enabled:false}:status);}
   if(action==='send'){
-   const state=await step('status');if(state.state!=='none')return out(200,state);
-   const gate=await step('send');if(gate.state==='rate_limited')return out(429,{error:'rate'});if(gate.state!=='send_allowed')return out(200,gate);
+   const state=await step('status');if(!state.deletion_enabled)return out(503,{error:'disabled'});if(state.state!=='none')return out(200,state);
+   const gate=await step('send');if(!gate.deletion_enabled)return out(503,{error:'disabled'});if(gate.state==='rate_limited')return out(429,{error:'rate'});if(gate.state!=='send_allowed')return out(200,gate);
    await call('/auth/v1/otp',{method:'POST',data:{email:user.email,create_user:false}});return out(200,{state:'code_sent'});
   }
   if(action==='begin'){
    if(body.confirmation!=='EXCLUIR'||!/^\d{6,10}$/.test(body.code||''))return out(400,{error:'confirmation'});
-   const gate=await step('attempt');if(gate.state==='rate_limited')return out(429,{error:'rate'});if(gate.state==='challenge_required')return out(403,{error:'challenge_required'});if(gate.state!=='attempt_allowed')return out(200,gate);
+   const gate=await step('attempt');if(!gate.deletion_enabled)return out(503,{error:'disabled'});if(gate.state==='rate_limited')return out(429,{error:'rate'});if(gate.state==='challenge_required')return out(403,{error:'challenge_required'});if(gate.state!=='attempt_allowed')return out(200,gate);
    let proof;try{proof=await call('/auth/v1/verify',{method:'POST',data:{email:user.email,token:body.code,type:'email'}});}catch(e){return out(e.status===429?429:403,{error:'code'});}
    if(proof?.user?.id!==owner||!proof.access_token)return out(403,{error:'identity'});
    // Revoke only the short-lived verification session, not the original browser session.
    try{await call('/auth/v1/logout?scope=local',{method:'POST',bearer:proof.access_token});}catch{return out(503,{error:'proof_session'});}
-   const result=await step('begin');if(result.state==='challenge_required')return out(403,{error:'challenge_required'});return out(200,result);
+   const result=await step('begin');if(!result.deletion_enabled)return out(503,{error:'disabled'});if(result.state==='challenge_required')return out(403,{error:'challenge_required'});return out(200,result);
   }
-  if(action==='cancel'){const status=await step('cancel');return out(200,!allowed&&status.state==='none'?{state:'disabled'}:status);}
+  if(action==='cancel'){const status=await step('cancel');return out(200,!status.deletion_enabled&&status.state==='none'?{state:'disabled',deletion_enabled:false}:status);}
   if(body.confirmation!=='EXCLUIR')return out(400,{error:'confirmation'});
   const candidate=randomUUID(), claim=await step('claim',candidate);
+  if(!claim.deletion_enabled)return out(503,{error:'disabled'});
   if(claim.state!=='claimed')return out(200,claim);
   lease=candidate;
   let paths=await files(lease);
