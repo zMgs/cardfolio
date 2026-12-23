@@ -262,3 +262,29 @@ Base V9.0.8.3: usuário aprovou 59/59 testes funcionais e query 016 antes/depois
 Proteções: limite por conta persistido de três envios e cinco verificações por janela fixa de 15 min, intervalo de 60s entre envios, desafio de até 10 min desde o envio reservado (sujeito à validade do OTP do Supabase). Tentativas e envio que falham no serviço externo também consomem quota. Solicitação verificada expira após 15 min se ainda não iniciada; não há exclusão automática. A trava de escrita expira no banco; a UI consulta o servidor antes de desbloquear. Uma exclusão iniciada nunca é liberada por prazo ou cancelada; retoma em lotes, lease de 120s e execução Vercel de até 60s. A identidade de destino vem de Auth, não do corpo. A verificação OTP é genérica do Supabase, não um código criptograficamente dedicado à operação; o desafio local exige solicitação recente e a API valida a mesma identidade. Limites adicionais do Supabase/SMTP se aplicam.
 
 Validação local: 22 suítes JS (widget com ZIP oficial V1.1 extraído), fixtures Chromium de dados/expiração 320/375/1280px e revisão 375/1280px, backend simulado; SQL 017–019 não executado neste ambiente. Não houve alteração em produção. Limitações pendentes: comportamento real de OTP em conta somente Google, corridas de uploads já em trânsito/gravadores fora da API, sessões antigas, abuso distribuído (não há limite global por IP na API), falhas de infraestrutura e atendimento manual. A auditoria de Storage verifica metadados, não o disco físico do provedor. Antes de abrir o serviço ao público, rever política de privacidade completa, dependências, SMTP e limites de abuso.
+
+## V9.0.8.5 — Central Security Switch
+
+Patch de segurança, sem novos recursos de coleção. A exclusão depende da interseção entre a configuração do deployment e uma autorização consultada a cada etapa no Supabase. A migração 021 inicia em `disabled`, renomeia os RPCs legados e revoga a execução direta dos internos; versões anteriores não conseguem usar os nomes antigos. Status, cancelamento de solicitações não iniciadas e liberação de lease continuam possíveis quando pausado. A remoção de arquivos e a exclusão Auth continuam pela API oficial, não por SQL.
+
+### Publicação segura
+1. Backups, fechar abas antigas, alterar `CARDFOLIO_ACCOUNT_DELETION=disabled` no Vercel Production e fazer redeploy. Não prossiga se houver exclusão já iniciada; resolva-a com o fluxo existente antes de migrar.
+2. SQL Editor: executar 021 (instalação), 022 (10 verificações true), 023 (PASS; transação revertida, sem excluir contas ou arquivos). Não reaplicar 013/017 nem os testes antigos que usam os nomes desativados. 020 continua disponível para auditorias.
+3. Após auditoria, criar nova secret key `cardfolio-account-admin-v85` no Supabase (não reutilizar nem expor segredo), substituir `SUPABASE_ACCOUNT_ADMIN_KEY` no Vercel Production. Definir `CARDFOLIO_ACCOUNT_DELETION=all`, remover somente `CARDFOLIO_DELETION_TEST_USER`. O banco continua desativado e impede novas solicitações. Atualizar arquivos V9.0.8.5 no GitHub e confirmar deployment Ready. Verificar que exclusão está indisponível nas contas reais. Revogar a chave antiga exclusiva `cardfolio-account-admin`, **não** a default; conferir que o novo deployment segue funcional. A rotação impede que deployments antigos continuem a usar a antiga credencial administrativa.
+4. Somente após confirmação dos testes funcionais anteriores e revisão dos resultados de 022/023: habilitar o controle central por SQL, em transação separada. Não iniciar exclusão nas contas reais para testar disponibilidade. Para nova homologação destrutiva, usar uma conta descartável e modo central `test` com UUID dessa conta.
+
+```sql
+-- LIBERAÇÃO (execute somente quando for explicitamente autorizada)
+UPDATE public.cardfolio_deletion_control SET mode='all',test_user=NULL WHERE singleton;
+SELECT mode,test_user FROM public.cardfolio_deletion_control;
+```
+
+```sql
+-- EMERGÊNCIA: pausa novas autorizações imediatamente, sem redeploy
+UPDATE public.cardfolio_deletion_control SET mode='disabled',test_user=NULL WHERE singleton;
+SELECT mode,test_user FROM public.cardfolio_deletion_control;
+```
+
+A pausa não desfaz uma remoção já enviada ao Storage/Auth, nem cancela solicitações automaticamente. Uma exclusão já iniciada permanece bloqueada até retomada autorizada e não pode ser cancelada; uma solicitação não iniciada pode ser cancelada ou expira normalmente. Em falha grave, revogar a chave dedicada também impede novas chamadas privilegiadas; isso interrompe status/cancelamento até restaurar uma chave válida. Não reabilitar RPCs legados em rollback de frontend. O switch central não substitui a segurança da chave administrativa, nem elimina a janela entre a autorização SQL e a chamada externa. O cenário de upload simultâneo ainda requer validação específica. As auditorias SQL não inspecionam backups ou armazenamento físico interno do provedor.
+
+Validação local: 22 suítes JS; testes Chromium de conta/dados (320, 375, 1280 px) e revisão de exclusão (375, 1280 px) com serviços simulados; SQL de instalação e auditoria ainda precisa ser executado no Supabase real. O MYP independente não foi alterado.

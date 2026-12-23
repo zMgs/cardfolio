@@ -211,3 +211,12 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - [ ] Criar conta Google exclusiva descartável e validar OTP, expiração, cancelamento, exclusão e auditoria 020 antes/depois.
 - [ ] Revisar concorrência de uploads, abuso distribuído, atendimento e privacidade antes de ativação geral explícita.
 - [ ] Homologar e encerrar V9, iniciar V10.0 Public Collection & Sharing.
+
+### V9.0.8.5 — Central Security Switch
+- [x] Autorização central por conta e modo, desativada por padrão.
+- [x] Bloqueio dos nomes RPC legados e restrição dos internos.
+- [x] Pausa preserva cancelamento, status e lease release, sem desbloquear exclusões iniciadas.
+- [x] Testes JS e Chromium simulados.
+- [ ] SQL 021–023 em produção, rotação da chave exclusiva de exclusão e homologação do switch.
+- [ ] Validação de upload concorrente e revisão de liberação; não confundir homologação controlada com auditoria de segurança integral.
+- V10: priorizar MVP de compartilhamento privado por padrão e links revogáveis, sem exposição de IDs privados, e-mail, custos ou dados de outros fichários. Adiar recursos sociais não essenciais.
