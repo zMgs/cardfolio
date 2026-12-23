@@ -200,3 +200,14 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - [x] Aviso persistente de solicitação pendente; confirmação final explícita; travas de escrita existentes preservadas.
 - [ ] Homologar fluxo de revisão no ambiente publicado, auditar antes/depois e excluir apenas conta descartável.
 - [ ] Revisar segurança e condições de liberação geral antes de V10.0.
+
+
+### V9.0.8.4 — Account Deletion Final Release
+- [x] V9.0.8.3: 59/59 verificações funcionais reportadas aprovadas, auditoria 016 antes/depois confirma remoção da conta descartável por e-mail e preservação de cinco outras contas.
+- [x] Modos explícitos disabled/test/all, alias enabled restrito e falha fechada.
+- [x] Limites persistidos de desafio OTP, expiração de pedido não iniciado, teste de lease/isolamento preparado, aviso de privacidade atualizado.
+- [x] 22 suítes JS e fixtures de navegador locais aprovadas com mocks.
+- [ ] Executar 017/018/019 no Supabase real e publicar em modo restrito/desativado.
+- [ ] Criar conta Google exclusiva descartável e validar OTP, expiração, cancelamento, exclusão e auditoria 020 antes/depois.
+- [ ] Revisar concorrência de uploads, abuso distribuído, atendimento e privacidade antes de ativação geral explícita.
+- [ ] Homologar e encerrar V9, iniciar V10.0 Public Collection & Sharing.
