@@ -14,7 +14,11 @@ module.exports=async(req,res)=>{
  let url;try{url=new URL(process.env.SUPABASE_URL);}catch{return out(503,{error:'unavailable'});}
  if(url.protocol!=='https:'||!/^[-a-z0-9]+\.supabase\.co$/.test(url.hostname)||url.port||url.username||url.password||url.pathname!=='/'||url.search||url.hash||!/^sb_publishable_[\w-]+$/.test(pub||''))return out(503,{error:'unavailable'});
  const testOwner=process.env.CARDFOLIO_DELETION_TEST_USER||'';
- const enabled=process.env.CARDFOLIO_ACCOUNT_DELETION==='enabled'&&UUID.test(testOwner);
+ // Explicit global mode; a stale test UUID makes global activation fail closed.
+ const mode=process.env.CARDFOLIO_ACCOUNT_DELETION;
+ const restricted=['enabled','test'].includes(mode)&&UUID.test(testOwner);
+ const globalMode=mode==='all'&&testOwner==='';
+ const enabled=restricted||globalMode;
  if(!/^sb_secret_[\w-]+$/.test(secret||''))return action==='status'?out(200,{state:'disabled'}):out(503,{error:'disabled'});
  if(!enabled&&!['status','cancel'].includes(action))return out(503,{error:'disabled'});
  const token=req.headers?.authorization?.match(/^Bearer ([\w.-]{30,8192})$/)?.[1];if(!token)return out(401,{error:'session'});
@@ -25,7 +29,7 @@ module.exports=async(req,res)=>{
  }
  let user;try{user=await call('/auth/v1/user',{bearer:token});}catch{return out(401,{error:'session'});}
  if(!UUID.test(user?.id||'')||!user.email||!user.email_confirmed_at)return out(403,{error:'verified_email_required'});
- const owner=user.id, allowed=enabled&&owner.toLowerCase()===testOwner.toLowerCase();
+ const owner=user.id, allowed=globalMode||(restricted&&owner.toLowerCase()===testOwner.toLowerCase());
  if(!allowed&&!['status','cancel'].includes(action))return out(403,{error:'disabled_for_account'});
  const rpc=(name,data)=>call('/rest/v1/rpc/'+name,{method:'POST',key:secret,data});
  const step=(a,lease=null)=>rpc('cardfolio_deletion_step',{p_owner:owner,p_action:a,p_lease:lease});
@@ -35,15 +39,17 @@ module.exports=async(req,res)=>{
   if(action==='status'){const status=await step('status');return out(200,!allowed&&status.state==='none'?{state:'disabled'}:status);}
   if(action==='send'){
    const state=await step('status');if(state.state!=='none')return out(200,state);
+   const gate=await step('send');if(gate.state==='rate_limited')return out(429,{error:'rate'});if(gate.state!=='send_allowed')return out(200,gate);
    await call('/auth/v1/otp',{method:'POST',data:{email:user.email,create_user:false}});return out(200,{state:'code_sent'});
   }
   if(action==='begin'){
    if(body.confirmation!=='EXCLUIR'||!/^\d{6,10}$/.test(body.code||''))return out(400,{error:'confirmation'});
+   const gate=await step('attempt');if(gate.state==='rate_limited')return out(429,{error:'rate'});if(gate.state==='challenge_required')return out(403,{error:'challenge_required'});if(gate.state!=='attempt_allowed')return out(200,gate);
    let proof;try{proof=await call('/auth/v1/verify',{method:'POST',data:{email:user.email,token:body.code,type:'email'}});}catch(e){return out(e.status===429?429:403,{error:'code'});}
    if(proof?.user?.id!==owner||!proof.access_token)return out(403,{error:'identity'});
    // Revoke only the short-lived verification session, not the original browser session.
    try{await call('/auth/v1/logout?scope=local',{method:'POST',bearer:proof.access_token});}catch{return out(503,{error:'proof_session'});}
-   return out(200,await step('begin'));
+   const result=await step('begin');if(result.state==='challenge_required')return out(403,{error:'challenge_required'});return out(200,result);
   }
   if(action==='cancel'){const status=await step('cancel');return out(200,!allowed&&status.state==='none'?{state:'disabled'}:status);}
   if(body.confirmation!=='EXCLUIR')return out(400,{error:'confirmation'});
