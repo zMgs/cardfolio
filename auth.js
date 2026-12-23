@@ -1,3 +1,4 @@
+import {accountCenter} from './account-center.js?v=9.0.8';
 import {googleAvailable,googleAuthorization,googleReturnFailed} from './google-auth.js?v=9.0.7';
 import {cloudLibrary} from './cloud.js?v=9.0.6';
 import {mergeLibrary} from './smart-merge.js?v=9.0.6';
@@ -16,6 +17,8 @@ let googleStarted=false;try{googleStarted=sessionStorage.getItem(googleMarker)==
 const googleFailed=googleReturnFailed(location,googleStarted);
 if(googleFailed){const u=new URL(location.href);for(const k of ['error','error_code','error_description'])u.searchParams.delete(k);const h=new URLSearchParams(u.hash.slice(1));for(const k of ['error','error_code','error_description'])h.delete(k);u.hash=h.toString();history.replaceState(history.state,'',u.pathname+u.search+u.hash);}
 const redirect=location.origin+'/';
+let accountReady=false;
+const center=accountCenter({getSession:()=>session,getClient:()=>client,isReady:()=>accountReady&&!!session&&!recovery&&session.user.id===identity,isBusy:()=>busy,redirect,dialog,summary:()=>window.cardfolioCloud?.summary?.()});
 const message=t=>{$('accountMessage').textContent=t;};
 function render(next=mode){
   mode=next;
@@ -40,9 +43,10 @@ function render(next=mode){
   $('accountLogout').hidden=!session;
   $('accountLogout').disabled=busy;
   $('accountGuest').textContent=signed||change?'Fechar':'Continuar sem conta';
+  center.render();
 }
 function switchMode(next){if(busy||recovery)return;form.reset();message('');render(next);}
-function open(){if(!dialog.open)dialog.showModal();render();if(storageManager)void refreshStorage();}
+function open(){if(!dialog.open)dialog.showModal();render();if(storageManager)void refreshStorage();if(accountReady&&session&&!recovery)void center.refresh();}
 $('accountButton').onclick=open;
 const storageText=t=>{$('storageMessage').textContent=t;};
 const storageSize=n=>n>=1048576?(n/1048576).toLocaleString('pt-BR',{maximumFractionDigits:2})+' MiB':n>=1024?(n/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' KiB':n+' B';
@@ -169,7 +173,7 @@ try{
   window.addEventListener('beforeunload',e=>{if(cloud?.dirty()){e.preventDefault();e.returnValue='';}});
   client.auth.onAuthStateChange((event,current)=>{
     const id=current?.user?.id||null;
-    if(initialized&&id!==identity){session=current;autoEnabled=false;if(event==='PASSWORD_RECOVERY'&&id){try{sessionStorage.setItem('cardfolio-recovery-v9',id);}catch{}}if(channel)void client.removeChannel(channel);document.body.classList.add('cloud-loading');gate.hidden=false;location.reload();return;}
+    if(initialized&&id!==identity){session=current;accountReady=false;center.render();autoEnabled=false;if(event==='PASSWORD_RECOVERY'&&id){try{sessionStorage.setItem('cardfolio-recovery-v9',id);}catch{}}if(channel)void client.removeChannel(channel);document.body.classList.add('cloud-loading');gate.hidden=false;location.reload();return;}
     session=current;
     let resumeRecovery=false;try{resumeRecovery=!!id&&sessionStorage.getItem('cardfolio-recovery-v9')===id;sessionStorage.removeItem('cardfolio-recovery-v9');}catch{}
     if(event==='PASSWORD_RECOVERY'||resumeRecovery){recovery=true;mode='change';open();message('Escolha uma nova senha.');}
@@ -177,7 +181,7 @@ try{
       try{
         if(id){const bridge=window.cardfolioCloud;
           storageManager=safeStorage(client,id);const images=imageCodec=imageStorage(client,id,({phase,total,done,failed,unavailable})=>{if(phase==='read'){$('cloudImageWarning').hidden=!unavailable;$('cloudImageWarning').textContent=unavailable?`${unavailable} referência(s) de imagem indisponíveis. Cartas preservadas. Sincronize novamente ou restaure a imagem de um backup.`:'';}else $('cloudImagesStatus').textContent=`Verificando imagens: ${done+failed}/${total} referências`;},true);
-          cloud=cloudLibrary(client,{...bridge,replace:l=>{if(session?.user?.id===id)bridge.replace(l,x=>session?.user?.id===id&&!recovery&&cloud.change(x));},confirm:t=>window.confirm(t),status:showStatus,idle:storageControls,imagesSaved:stats=>{if(stats)$('cloudImagesStatus').textContent=stats.inline?'Salvamento protegido: imagens locais mantidas no JSON.':stats.failed?`${stats.failed} referência(s) continuam no JSON; tente migrar novamente.`:stats.total?`${stats.done} referência(s) de imagem verificadas no Storage.`:'Nenhuma imagem incorporada nesta coleção.';},canReplace:()=>!document.querySelector('dialog[open]:not(#detailsDialog)')&&!pointers.size&&bridge.canReplace(),saved:()=>{$('cloudTime').textContent='Verificado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}},sessionStorage,mergeLibrary,images,storageManager.commit,()=>session?.user?.id===id);await cloud.start(id);$('cloudSync').hidden=false;$('cloudImagesMigrate').hidden=false;$('cloudImagesStatus').hidden=false;$('storagePanel').hidden=false;readAuto();
+          cloud=cloudLibrary(client,{...bridge,replace:l=>{if(session?.user?.id===id)bridge.replace(l,x=>session?.user?.id===id&&!recovery&&cloud.change(x));},confirm:t=>window.confirm(t),status:showStatus,idle:storageControls,imagesSaved:stats=>{if(stats)$('cloudImagesStatus').textContent=stats.inline?'Salvamento protegido: imagens locais mantidas no JSON.':stats.failed?`${stats.failed} referência(s) continuam no JSON; tente migrar novamente.`:stats.total?`${stats.done} referência(s) de imagem verificadas no Storage.`:'Nenhuma imagem incorporada nesta coleção.';},canReplace:()=>!document.querySelector('dialog[open]:not(#detailsDialog)')&&!pointers.size&&bridge.canReplace(),saved:()=>{$('cloudTime').textContent='Verificado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}},sessionStorage,mergeLibrary,images,storageManager.commit,()=>session?.user?.id===id);await cloud.start(id);$('cloudSync').hidden=false;$('cloudImagesMigrate').hidden=false;$('cloudImagesStatus').hidden=false;$('storagePanel').hidden=false;readAuto();accountReady=true;center.render();if(dialog.open&&!recovery)void center.refresh();
           try{channel=client.channel('cardfolio-library-'+id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'cardfolio_libraries',filter:'user_id=eq.'+id},()=>{if(identity===id)void sync();}).subscribe(status=>{if(status==='SUBSCRIBED'&&identity===id)void sync();});}catch{ /* periodic fallback remains active */ }}
         else $('cloudStatus').textContent='Coleção local · visitante';
         unlock();

@@ -166,3 +166,11 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - [x] Corrigir conflito de dimensões SVG no botão Google e invalidar cache do CSS.
 - [ ] Homologar layout desktop/mobile, novos usuários Google, cancelamento, login por senha, recuperação e regressões.
 - [ ] V9.0.8 Account Experience; V10.0 Public Collection & Sharing.
+
+### V9.0.8 — Account Experience
+- V9.0.7.1: 23/23 user acceptance tests approved; new recovery baseline.
+- [x] Private profile table and owner-bound RLS migration; audit and rolled-back isolation test prepared.
+- [x] Account center with display name, initials, optional Google photo, compressed private custom avatar, linked methods, password recovery link, collection metrics, storage and backup shortcuts.
+- [ ] Execute migrations and audit in Supabase, validate two-account isolation, deploy and homologate on desktop/mobile.
+- [ ] Account deletion with identity confirmation and safe storage/data removal, email changes, identity management and additional preferences; separate review before public profiles.
+- [ ] V10.0 Public Collection & Sharing: explicit opt-in privacy, public schema and sharing controls.
