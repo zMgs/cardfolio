@@ -6,7 +6,7 @@ class MockElement {
   addEventListener(k,fn){this.listeners[k]=fn;} removeEventListener(k){} setAttribute(){} appendChild(c){this.children.push(c);} remove(){} reset(){} click(){} showModal(){this.open=true;} close(){this.open=false;} focus(){} querySelectorAll(){return [];} getAttribute(){return null;}
 }
 const document={getElementById(id){return elements[id]??(elements[id]=new MockElement(id));},querySelectorAll(){return []},createElement(tag){return new MockElement(tag)},addEventListener(){},body:new MockElement('body')};
-const context={document,window:{matchMedia:()=>({matches:false})},localStorage:{getItem(k){return store[k]||null;},setItem(k,v){store[k]=v;}},performance:require("perf_hooks").performance,requestAnimationFrame:fn=>setTimeout(()=>fn(require("perf_hooks").performance.now()),16),console,Intl,Date,Math,Number,String,Array,Object,JSON,RegExp,URL,Blob:class{},setTimeout,clearTimeout,crypto:require('crypto').webcrypto};
+const context={document,window:{addEventListener(){},matchMedia:()=>({matches:false})},localStorage:{getItem(k){return store[k]||null;},setItem(k,v){store[k]=v;}},performance:require("perf_hooks").performance,requestAnimationFrame:fn=>setTimeout(()=>fn(require("perf_hooks").performance.now()),16),console,Intl,Date,Math,Number,String,Array,Object,JSON,RegExp,URL,Blob:class{},setTimeout,clearTimeout,crypto:require('crypto').webcrypto};
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8'),context);
 assert.equal(vm.runInContext('state.binders.length',context),2);
