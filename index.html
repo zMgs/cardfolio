@@ -11,9 +11,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <link rel="stylesheet" href="./styles.css?v=9.0.8.1" />
-    <script defer src="./modal-scroll.js?v=9.0.8.1"></script><script defer src="./catalog.js?v=7.0.2"></script><script defer src="./app.js?v=9.0.8.3"></script><script type="module" src="./binder3d.js?v=9.0.6"></script>
-  <style>.collection-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}.collection-metric{background:#222638;border:1px solid #34394b;border-radius:10px;padding:12px;display:grid;gap:6px}.collection-metric small{color:#aab0c4}.collection-metric strong{font-size:20px}.collection-game{display:grid;gap:4px;margin:9px 0;font-size:12px}.collection-game progress{width:100%;accent-color:#9272d5}.collection-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#collectionPreview{max-height:180px;overflow:auto;font-size:12px;line-height:1.8}#collectionDialog h3{margin-top:24px}#collectionDialog button:disabled{opacity:.45;cursor:not-allowed}</style><link rel="stylesheet" href="./auth.css?v=9.0.8.3"><script type="module" src="./auth.js?v=9.0.8.5"></script></head>
+    <link rel="stylesheet" href="./styles.css?v=9.0.9" />
+    <script defer src="./modal-scroll.js?v=9.0.8.1"></script><script defer src="./catalog.js?v=7.0.2"></script><script defer src="./app.js?v=9.0.9"></script><script type="module" src="./binder3d.js?v=9.0.9"></script>
+  <style>.collection-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}.collection-metric{background:#222638;border:1px solid #34394b;border-radius:10px;padding:12px;display:grid;gap:6px}.collection-metric small{color:#aab0c4}.collection-metric strong{font-size:20px}.collection-game{display:grid;gap:4px;margin:9px 0;font-size:12px}.collection-game progress{width:100%;accent-color:#9272d5}.collection-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#collectionPreview{max-height:180px;overflow:auto;font-size:12px;line-height:1.8}#collectionDialog h3{margin-top:24px}#collectionDialog button:disabled{opacity:.45;cursor:not-allowed}</style><link rel="stylesheet" href="./auth.css?v=9.0.8.3"><script type="module" src="./auth.js?v=9.0.9"></script></head>
   <body class="cloud-loading">
 <div id="cloudGate" role="status">Verificando conta… <button id="cloudReload" type="button" hidden>Recarregar</button></div>
     <div class="app-shell">
@@ -52,10 +52,10 @@
         </div>
 
         <div class="workspace-layout">
-          <section class="binder-section" aria-label="Fichário interativo">
+          <section id="binderSection" class="binder-section" aria-label="Fichário interativo">
             <div class="section-top">
               <div class="section-title-group"><span class="section-mini-icon" data-icon="book-open"></span><div><h2 id="activeBinderName">Meu fichário</h2><span id="activeBinderSubtitle">Explore suas cartas</span></div></div>
-              <div class="section-actions"><button id="addPagesButton" class="icon-button" aria-label="Adicionar duas páginas" title="Adicionar duas páginas"><span data-icon="file-plus"></span></button><button id="renameBinderButton" class="icon-button" aria-label="Renomear fichário" title="Editar fichário"><span data-icon="pencil"></span></button><div class="tiny-pill" id="spreadLabel">PÁGINAS 01–02</div></div>
+              <div class="binder-search" id="binderSearch"><label class="binder-search-field"><span data-icon="search"></span><input id="binderQuery" type="search" aria-label="Buscar cartas neste fichário" placeholder="Buscar carta, coleção, número…" autocomplete="off"></label><div id="binderSearchResults" class="binder-search-results" hidden></div></div><div class="section-actions"><button id="removePageButton" class="icon-button" aria-label="Remover página vazia" title="Remover página vazia"><span data-icon="trash"></span></button><button id="addPagesButton" class="icon-button" aria-label="Adicionar duas páginas" title="Adicionar duas páginas"><span data-icon="file-plus"></span></button><button id="renameBinderButton" class="icon-button" aria-label="Renomear fichário" title="Editar fichário"><span data-icon="pencil"></span></button><div class="tiny-pill" id="spreadLabel">PÁGINAS 01–02</div></div>
             </div>
 
             <div class="binder-scroll" id="binderScroll">
@@ -72,9 +72,9 @@
               </div>
             </div>
 
-            <div class="book-controls"><button class="button button-ghost" id="resetView">Centralizar 3D</button>
+            <div class="book-controls"><label class="binder-view-label">Exibir <select id="viewPages" aria-label="Páginas por vez"><option value="1">1 página</option><option value="2" selected>2 páginas</option></select></label><button class="button button-ghost" id="focusBinder" aria-pressed="false">Tela cheia</button><button class="button button-ghost" id="resetView">Centralizar 3D</button>
               
-              <div class="page-status"><div id="pageDots" class="page-dots"></div><div class="page-caption" id="pageCaption">Páginas 1–2 de 4</div></div>
+              <div class="page-status"><div id="pageDots" class="page-dots"></div><div class="page-caption" id="pageCaption">Páginas 1–2 de 4</div><label class="binder-view-label">Ir à página <input id="pageJump" type="number" min="1" value="1" aria-label="Ir à página"></label></div>
               
             </div>
             <div class="helpbar"><span data-icon="mouse-pointer"></span> <span class="desktop-rotation-help">Arraste a capa para girar <span class="help-divider">·</span></span><span class="mobile-rotation-help">Vista fixa · Use as setas para virar páginas <span class="help-divider">·</span></span> Puxe a borda da folha para virar <span class="help-divider">·</span> Clique na carta para detalhes</div>
@@ -117,7 +117,7 @@
 
     <dialog class="modal binder-modal" id="binderDialog" aria-labelledby="binderDialogTitle">
       <div class="modal-top"><div><div class="modal-eyebrow">PERSONALIZE SEU ACERVO</div><h2 id="binderDialogTitle">Novo fichário</h2><p>Crie um espaço especial para sua coleção.</p></div><button class="close-button" data-close="binderDialog" aria-label="Fechar"><span data-icon="x"></span></button></div>
-      <form id="binderForm"><label class="field-group">Nome do fichário<input type="text" name="binderName" required maxlength="50" placeholder="Ex.: Comandantes, Pokémon 151..." /></label><label class="field-label spaced-label">Cor da capa</label><div class="color-picker modal-colors" id="binderModalColors" role="group" aria-label="Cor da capa"></div><div class="form-actions"><button class="button button-danger is-hidden" type="button" id="deleteBinderButton">Excluir</button><button class="button button-ghost" type="button" data-close="binderDialog">Cancelar</button><button class="button button-primary" type="submit" id="binderFormSubmit">Criar fichário</button></div></form>
+      <form id="binderForm"><label class="field-group">Nome do fichário<input type="text" name="binderName" required maxlength="50" placeholder="Ex.: Comandantes, Pokémon 151..." /></label><label class="field-group">Tamanho por página<select id="binderGridSize" name="gridSize"><option value="1">1 × 1 — 1 carta</option><option value="2">2 × 2 — 4 cartas</option><option value="3" selected>3 × 3 — 9 cartas</option><option value="4">4 × 4 — 16 cartas</option></select><small>Alterar o tamanho preserva as cartas e recalcula as páginas.</small></label><label class="field-label spaced-label">Cor da capa</label><div class="color-picker modal-colors" id="binderModalColors" role="group" aria-label="Cor da capa"></div><div class="form-actions"><button class="button button-danger is-hidden" type="button" id="deleteBinderButton">Excluir</button><button class="button button-ghost" type="button" data-close="binderDialog">Cancelar</button><button class="button button-primary" type="submit" id="binderFormSubmit">Criar fichário</button></div></form>
     </dialog>
 
     <dialog class="modal binder-modal" id="editDialog" aria-labelledby="editDialogTitle">

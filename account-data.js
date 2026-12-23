@@ -1,6 +1,6 @@
 // Separate personal export and explicit two-stage deletion. No admin key in the browser.
 export function personalExport(user,profile,library,pending=false){
- if(!user?.id||!library||library.version!==1)throw Error('Dados indisponíveis');
+ if(!user?.id||!library||![1,2].includes(library.version))throw Error('Dados indisponíveis');
  const json=JSON.stringify(library);
  return {format:'cardfolio-personal-data-v1',exportedAt:new Date().toISOString(),account:{id:user.id,email:user.email||null,createdAt:user.created_at||null,emailConfirmed:!!user.email_confirmed_at,providers:[...new Set((user.identities||[]).map(i=>i.provider).filter(x=>typeof x==='string'))]},profile:profile?{display_name:profile.display_name,avatar_mode:profile.avatar_mode,avatar_data:profile.avatar_data}:null,collection:library,notes:{pendingLocalChanges:!!pending,unavailablePrivateImages:json.includes('cf-image:v1:'),notAnImportableBackup:true}};
 }

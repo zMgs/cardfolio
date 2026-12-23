@@ -1,7 +1,14 @@
 // Cardfolio — MVP estático. Nenhuma conta, chave ou serviço próprio são necessários.
 const STORAGE_KEY = 'cardfolio-library-v1';
-const PER_PAGE = 9;
-const PER_SPREAD = 18;
+const MAX_SLOTS = 3600;
+function gridSize(b){return [1,2,3,4].includes(b?.gridSize)?b.gridSize:3;}
+function perPage(b){return gridSize(b)**2;}
+let viewPages=2;
+try{if(localStorage.getItem('cardfolio-view-pages')==='1')viewPages=1;}catch{}
+function perSpread(b){return perPage(b)*viewPages;}
+function spreadCount(b){return Math.ceil(b.slots.length/perSpread(b));}
+function resizeSlots(b,n){const size=n*n,slots=b.slots.slice();let last=slots.length;while(last>0&&!slots[last-1])last--;const pages=Math.max(1,Math.min(Math.floor(MAX_SLOTS/size),b.slots.length/perPage(b)),Math.ceil(last/size));const length=pages*size;if(length>MAX_SLOTS)throw Error('Limite de espaços atingido.');slots.length=Math.min(length,slots.length);while(slots.length<length)slots.push(null);return slots;}
+function removeEmptyPage(b,page){const size=perPage(b),start=(page-1)*size;if(!Number.isInteger(page)||page<1||start>=b.slots.length||b.slots.length<=size||b.slots.slice(start,start+size).some(Boolean))return null;return [...b.slots.slice(0,start),...b.slots.slice(start+size)];}
 const COLORS = {
   violet: { label: 'Ametista', cover: '#6750bf', dark: '#30245d', tone: '#8e78e6' },
   emerald: { label: 'Esmeralda', cover: '#276d65', dark: '#16443e', tone: '#5aa996' },
@@ -84,9 +91,9 @@ function starterState() {
   const demo=blankSlots();
   const samples=[['Sol Ring','Incomum','#9b7834'],['Lightning Bolt','Comum','#aa4940'],['Counterspell','Comum','#3d6baf'],['Swords to Plowshares','Incomum','#bfa26f'],['Arcane Signet','Incomum','#7366bc'],['Command Tower','Comum','#4b907d'],['Dark Ritual','Comum','#474e6e'],['Birds of Paradise','Rara','#658d43'],['Llanowar Elves','Comum','#558f66'],['Cultivate','Comum','#777d33'],['Path to Exile','Incomum','#b19c7b']];
   [0,1,2,3,4,5,6,7,8,10,13].forEach((slot,index)=>{demo[slot]=demoCard(...samples[index]);});
-  return {version:1,activeBinderId:'binder-demo',binders:[
-    {id:'binder-demo',name:'Fichário de exemplo',color:'violet',slots:demo},
-    {id:'binder-main',name:'Minha coleção',color:'emerald',slots:blankSlots()}
+  return {version:2,activeBinderId:'binder-demo',binders:[
+    {id:'binder-demo',name:'Fichário de exemplo',color:'violet',gridSize:3,slots:demo},
+    {id:'binder-main',name:'Minha coleção',color:'emerald',gridSize:3,slots:blankSlots()}
   ]};
 }
 function digimonBaseImage(number){const code=String(number||'').trim().toUpperCase();return /^(?:BT|EX|ST|RB|LM|P)[0-9]*-[0-9]{2,4}$/.test(code)?'https://world.digimoncard.com/images/cardlist/card/'+code+'.png':'';}
@@ -97,13 +104,16 @@ function cleanCard(raw) {
 }
 function cleanLibrary(raw) {
   if(!raw || !Array.isArray(raw.binders) || raw.binders.length<1 || raw.binders.length>50) throw Error('O backup precisa ter entre 1 e 50 fichários.');
+  if(raw.version!==undefined&&![1,2].includes(raw.version))throw Error('Formato de backup não suportado.');
   const binders=raw.binders.map((b,index)=>{
     if(!Array.isArray(b.slots) || b.slots.length>3600) throw Error('Há um fichário com dados inválidos ou muitas páginas.');
     const slots=b.slots.map(c=>c ? cleanCard(c):null);
-    while(slots.length<18 || slots.length%18!==0) slots.push(null);
-    return {id:String(b.id||uid()).slice(0,80),name:String(b.name||`Fichário ${index+1}`).slice(0,50),color:COLORS[b.color]?b.color:'violet',customColor:hex(b.customColor),coverImage:privateArt(b.coverImage,'covers')||coverImage(b.coverImage),slots};
+    const n=raw.version===2?gridSize(b):3, size=n*n, unit=raw.version===2?size:18;
+    while(slots.length<unit || slots.length%unit!==0) slots.push(null);
+    if(slots.length>MAX_SLOTS)throw Error('Fichário excede o limite.');
+    return {id:String(b.id||uid()).slice(0,80),name:String(b.name||`Fichário ${index+1}`).slice(0,50),gridSize:n,color:COLORS[b.color]?b.color:'violet',customColor:hex(b.customColor),coverImage:privateArt(b.coverImage,'covers')||coverImage(b.coverImage),slots};
   });
-  return {version:1,activeBinderId:binders.some(b=>b.id===raw.activeBinderId)?raw.activeBinderId:binders[0].id,binders};
+  return {version:2,activeBinderId:binders.some(b=>b.id===raw.activeBinderId)?raw.activeBinderId:binders[0].id,binders};
 }
 function loadState() { try { const saved=localStorage.getItem(STORAGE_KEY); return saved?cleanLibrary(JSON.parse(saved)):starterState(); } catch(e) { console.warn('Backup local indisponível:',e); return starterState(); } }
 let state=loadState();
@@ -134,11 +144,18 @@ function renderSlot(card,index) {
   const inner=card?`<div class="card-mini">${(safeUrl(card.imageSmall)||safeUrl(card.imageLarge))?`<img src="${esc((safeUrl(card.imageSmall)||safeUrl(card.imageLarge)))}" alt="${esc(card.name)}" draggable="false" loading="lazy">`:''}<div class="card-fallback ${(safeUrl(card.imageSmall)||safeUrl(card.imageLarge))?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6d55a5')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Demonstração':card.game)}</span></div>${card.foil?'<span class="foil-shine"></span>':''}</div>`:`<span class="empty-pocket"><span class="empty-plus">${svg('plus')}</span><span>Adicionar</span></span>`;
   return `<button class="pocket-slot ${card?'is-filled':''}" data-slot="${index}" ${card?'draggable="true"':''} aria-label="${card?`Ver detalhes: ${esc(card.name)}`:`Adicionar carta ao espaço ${number}`}" title="${card?esc(card.name):'Adicionar carta'}">${inner}<span class="pocket-label">${number}</span></button>`;
 }
-function pageHtml(firstSlot){const b=activeBinder();return Array.from({length:PER_PAGE},(_,i)=>renderSlot(b.slots[firstSlot+i],firstSlot+i)).join('');}
-function renderPages(){const first=spreadIndex*PER_SPREAD;$('leftSlots').innerHTML=pageHtml(first);$('rightSlots').innerHTML=pageHtml(first+PER_PAGE);}
+function pageHtml(firstSlot){const b=activeBinder();return Array.from({length:Math.min(perPage(b),Math.max(0,b.slots.length-firstSlot))},(_,i)=>renderSlot(b.slots[firstSlot+i],firstSlot+i)).join('');}
+function renderPages(){const b=activeBinder(),first=spreadIndex*perSpread(b),stage=$('bookPerspective');stage.classList.toggle('single-page',viewPages===1);stage.style.setProperty('--grid-size',gridSize(b));$('leftSlots').innerHTML=pageHtml(first);$('rightSlots').innerHTML=viewPages===2?pageHtml(first+perPage(b)):'';}
+function changeView(n){if(animating||![1,2].includes(n)||n===viewPages)return;const first=spreadIndex*perSpread(activeBinder());viewPages=n;spreadIndex=Math.floor(first/perSpread(activeBinder()));try{localStorage.setItem('cardfolio-view-pages',String(n));}catch{}hidePreview();render();}
+let focusBinder=false;
+function toggleFocus(){if(animating)return;focusBinder=!focusBinder;$('binderSection').classList.toggle('binder-focused',focusBinder);document.body.classList.toggle('binder-focus-body',focusBinder);$('focusBinder').textContent=focusBinder?'Sair da tela cheia':'Tela cheia';$('focusBinder').setAttribute('aria-pressed',String(focusBinder));hidePreview();}
+function binderSearch(){const b=activeBinder(),q=collectionNorm($('binderQuery').value).trim(),out=$('binderSearchResults');if(!q){out.hidden=true;out.innerHTML='';return;}const hits=b.slots.flatMap((c,i)=>c&&q.split(/\s+/).every(t=>collectionNorm([c.name,c.setName,c.setCode,c.game,c.collectorNumber,c.rarity,c.language,c.condition].join(' ')).includes(t))?[{c,i}]:[]);out.hidden=false;out.innerHTML=`<div class="binder-search-count">${hits.length} resultado(s)${hits.length>100?' · primeiros 100':''}</div>`+hits.slice(0,100).map(({c,i})=>`<button type="button" data-binder-hit="${i}"><strong>${esc(c.name)}</strong><small>${esc(c.setName)} · ${esc(c.collectorNumber)} · Página ${Math.floor(i/perPage(b))+1} · Espaço ${i%perPage(b)+1}</small></button>`).join('');}
+function jumpBinderHit(i){if(animating||!activeBinder().slots[i])return;spreadIndex=Math.floor(i/perSpread(activeBinder()));$('binderQuery').value='';$('binderSearchResults').hidden=true;render();chooseSlot(i);}
+function pageRange(i,b){const a=i*viewPages+1,z=Math.min(a+viewPages-1,b.slots.length/perPage(b));return a===z?String(a):`${a}–${z}`;}
+
 function renderShelf(){
   $('binderCount').textContent=String(state.binders.length);
-  $('binderList').innerHTML=state.binders.map(b=>`<div class="shelf-row"><button class="shelf-item ${b.id===state.activeBinderId?'active':''}" data-binder="${esc(b.id)}" aria-pressed="${b.id===state.activeBinderId}"><span class="shelf-cover" style="${styleVars(b.color,b)}"></span><span class="shelf-info"><strong>${esc(b.name)}</strong><small>${countCards(b)} carta${countCards(b)!==1?'s':''} · ${b.slots.length/9} pág.</small></span><span class="shelf-arrow">${svg('chevron-right')}</span></button><button class="shelf-delete" data-delete-binder="${esc(b.id)}" title="Excluir fichário" aria-label="Excluir ${esc(b.name)}">${svg('trash')}</button></div>`).join('');
+  $('binderList').innerHTML=state.binders.map(b=>`<div class="shelf-row"><button class="shelf-item ${b.id===state.activeBinderId?'active':''}" data-binder="${esc(b.id)}" aria-pressed="${b.id===state.activeBinderId}"><span class="shelf-cover" style="${styleVars(b.color,b)}"></span><span class="shelf-info"><strong>${esc(b.name)}</strong><small>${countCards(b)} carta${countCards(b)!==1?'s':''} · ${b.slots.length/perPage(b)} pág.</small></span><span class="shelf-arrow">${svg('chevron-right')}</span></button><button class="shelf-delete" data-delete-binder="${esc(b.id)}" title="Excluir fichário" aria-label="Excluir ${esc(b.name)}">${svg('trash')}</button></div>`).join('');
 }
 function renderPicker(containerId,current,onClick='set-color'){
   $(containerId).innerHTML=Object.entries(COLORS).map(([key,c])=>`<button type="button" class="color-swatch ${current===key?'selected':''}" style="--cover:${c.cover}" data-${onClick}="${key}" title="${esc(c.label)}" aria-label="${esc(c.label)}" aria-pressed="${current===key}">${current===key?svg('check'):''}</button>`).join('');
@@ -146,25 +163,30 @@ function renderPicker(containerId,current,onClick='set-color'){
 function render(){
   const b=activeBinder();
   if(!b) return;
-  spreadIndex=Math.max(0,Math.min(spreadIndex,b.slots.length/PER_SPREAD-1));
+  spreadIndex=Math.max(0,Math.min(spreadIndex,spreadCount(b)-1));
   $('activeBinderName').textContent=b.name;
-  $('activeBinderSubtitle').textContent=b.id==='binder-demo'?'Cartas ilustrativas — experimente o fichário':'Sua coleção de cartas';
+  $('activeBinderSubtitle').textContent=(b.id==='binder-demo'?'Cartas ilustrativas':'Sua coleção de cartas')+` · ${gridSize(b)}×${gridSize(b)}`;
   $('metricCards').innerHTML=`${countCards(b)} <small>cartas</small>`;
-  $('metricPages').innerHTML=`${b.slots.length/PER_PAGE} <small>páginas</small>`;
+  $('metricPages').innerHTML=`${b.slots.length/perPage(b)} <small>páginas</small>`;
   const total=b.slots.filter(c=>c && !c.demo && brl(c)!=null).reduce((acc,c)=>acc+brl(c),0);
   $('metricValue').textContent=currency.format(total)+(b.slots.some(c=>c&&!c.demo&&brl(c)==null)?' + …':'');$('mypMetricCredit').innerHTML=b.slots.some(c=>c?.myp?.min!=null&&c.priceBrl==null)?mypCredit:'';
   $('binderBook').style.cssText=styleVars(b.color,b);
-  $('spreadLabel').textContent=`PÁGINAS ${String(spreadIndex*2+1).padStart(2,'0')}–${String(spreadIndex*2+2).padStart(2,'0')}`;
-  $('pageCaption').textContent=`Páginas ${spreadIndex*2+1}–${spreadIndex*2+2} de ${b.slots.length/PER_PAGE}`;
-
-
-  $('pageDots').innerHTML=Array.from({length:b.slots.length/PER_SPREAD},(_,i)=>`<button class="page-dot ${i===spreadIndex?'active':''}" data-jump="${i}" aria-label="Ver páginas ${i*2+1} e ${i*2+2}" title="Páginas ${i*2+1}–${i*2+2}"></button>`).join('');
+  $('spreadLabel').textContent=`PÁGINA${viewPages===2?'S':''} ${pageRange(spreadIndex,b)}`;
+  $('pageCaption').textContent=`Página(s) ${pageRange(spreadIndex,b)} de ${b.slots.length/perPage(b)}`;
+  $('viewPages').value=String(viewPages);
+  $('scenePrev').disabled=spreadIndex===0;$('sceneNext').disabled=spreadIndex+1>=spreadCount(b);
+  $('addPagesButton').title=`Adicionar ${viewPages===1?'uma página':'duas páginas'}`;$('addPagesButton').setAttribute('aria-label',$('addPagesButton').title);
+  $('pageDots').innerHTML=Array.from({length:Math.min(spreadCount(b),101)},(_,j)=>Math.max(0,Math.min(spreadIndex-50,spreadCount(b)-101))+j).map(i=>`<button class="page-dot ${i===spreadIndex?'active':''}" data-jump="${i}" aria-label="Ver página(s) ${pageRange(i,b)}" title="Página(s) ${pageRange(i,b)}"></button>`).join('');
+  $('pageJump').value=String(spreadIndex*viewPages+1);$('pageJump').max=String(b.slots.length/perPage(b));
+  if(!$('binderSearchResults').hidden)binderSearch();
   renderPages();renderShelf();renderPicker('colorPicker',b.customColor?'':b.color);$('customColor').value=b.customColor||COLORS[b.color].cover;$('fxRate').value=fx||'';
 }
-function deleteBinder(id){if(denyWrite()||animating)return;const b=state.binders.find(x=>x.id===id);if(!b)return;if(!window.confirm(`Excluir "${b.name}" e suas ${countCards(b)} cartas? Exporte um backup antes se necessário.`))return;state.binders=state.binders.filter(x=>x.id!==id);if(!state.binders.length)state.binders.push({id:uid(),name:'Minha coleção',color:'violet',slots:blankSlots()});if(state.activeBinderId===id){state.activeBinderId=state.binders[0].id;spreadIndex=0;}persist();closeModal('binderDialog');render();toast('Fichário excluído.');}
+function deleteBinder(id){if(denyWrite()||animating)return;const b=state.binders.find(x=>x.id===id);if(!b)return;if(!window.confirm(`Excluir "${b.name}" e suas ${countCards(b)} cartas? Exporte um backup antes se necessário.`))return;state.binders=state.binders.filter(x=>x.id!==id);if(!state.binders.length)state.binders.push({id:uid(),name:'Minha coleção',color:'violet',gridSize:3,slots:blankSlots()});if(state.activeBinderId===id){state.activeBinderId=state.binders[0].id;spreadIndex=0;}persist();closeModal('binderDialog');render();toast('Fichário excluído.');}
 function chooseBinder(id){if(animating) return;if(!state.binders.some(b=>b.id===id))return;state.activeBinderId=id;spreadIndex=0;if(!accountReadOnly)persist();hidePreview();render();}
 function turn(delta){if(!animating)physicalTurn(delta);}
-function addPages(){if(denyWrite()||animating)return;activeBinder().slots.push(...blankSlots(18));persist();render();toast('Duas páginas adicionadas ao fichário.');}
+function addPages(){if(denyWrite()||animating)return;const b=activeBinder(),old=b.slots;const amount=perSpread(b);if(old.length+amount>MAX_SLOTS){toast('Limite de espaços atingido.','error');return;}b.slots=[...old,...blankSlots(amount)];if(!persist()){b.slots=old;return;}render();toast('Página(s) adicionada(s).');}
+function deletePage(page){if(denyWrite()||animating)return false;const b=activeBinder(),next=removeEmptyPage(b,page);if(!next){toast('Só é possível remover páginas vazias, mantendo pelo menos uma página.','error');return false;}if(!window.confirm(`Remover página ${page}? As páginas seguintes serão renumeradas. Nenhuma carta será apagada.`))return false;const old=b.slots;b.slots=next;if(!persist()){b.slots=old;return false;}collectionUndo=null;render();toast('Página removida.');return true;}
+function askDeletePage(){if(denyWrite()||animating)return;const b=activeBinder(),size=perPage(b),total=b.slots.length/size;let last=0;for(let i=total-1;i>=0;i--)if(!b.slots.slice(i*size,(i+1)*size).some(Boolean)){last=i+1;break;}if(!last||total===1){toast('Nenhuma página vazia pode ser removida.','error');return;}const input=window.prompt(`Qual página vazia remover? Informe o número de 1 a ${total}.`,String(last));if(input!==null)deletePage(Number(input));}
 function showModal(id){hidePreview();$(id).showModal();}
 function closeModal(id){const d=$(id);if(d.open)d.close();}
 function chooseSlot(index){const b=activeBinder();if(animating || index<0||index>=b.slots.length)return;if(b.slots[index]){activeDetailSlot=index;detailBack=false;renderDetails();showModal('detailsDialog');}else openAdd(index);}
@@ -224,16 +246,16 @@ async function performSearch(query){
 function slotToFill(){
   const b=activeBinder();
   if(Number.isInteger(targetSlot)&&targetSlot>=0&&targetSlot<b.slots.length&&!b.slots[targetSlot])return targetSlot;
-  const inCurrent=b.slots.findIndex((c,i)=>i>=spreadIndex*18&&i<(spreadIndex+1)*18&&!c);
+  const inCurrent=b.slots.findIndex((c,i)=>i>=spreadIndex*perSpread(b)&&i<(spreadIndex+1)*perSpread(b)&&!c);
   if(inCurrent>=0)return inCurrent;
   let first=b.slots.findIndex(c=>!c);
-  if(first===-1){b.slots.push(...blankSlots(18));first=b.slots.length-18;}
+  if(first===-1){if(b.slots.length+perSpread(b)>MAX_SLOTS)return -1;first=b.slots.length;b.slots.push(...blankSlots(perSpread(b)));}
   return first;
 }
 function addCard(card){
   if(denyWrite())return;
-  const b=activeBinder(),slot=slotToFill();
-  const previous=b.slots[slot];b.slots[slot]=card;if(!persist()){b.slots[slot]=previous;return;}spreadIndex=Math.floor(slot/18);closeModal('addDialog');render();toast(`${card.name} adicionada ao fichário.`);
+  const b=activeBinder(),oldLength=b.slots.length,slot=slotToFill();if(slot<0){toast('Limite de espaços atingido.','error');return;}
+  const previous=b.slots[slot];b.slots[slot]=card;if(!persist()){b.slots[slot]=previous;b.slots.length=oldLength;return;}spreadIndex=Math.floor(slot/perSpread(b));closeModal('addDialog');render();toast(`${card.name} adicionada ao fichário.`);
 }
 function showPreview(card,x,y){
   if(window.matchMedia('(max-width: 720px)').matches || [...document.querySelectorAll('dialog')].some(d=>d.open))return;
@@ -258,6 +280,7 @@ function openBinder(mode){
   $('binderDialogTitle').textContent=mode==='edit'?'Editar fichário':'Novo fichário';
   $('binderFormSubmit').textContent=mode==='edit'?'Salvar fichário':'Criar fichário';
   $('binderForm').elements.namedItem('binderName').value=mode==='edit'?b.name:'';
+  $('binderGridSize').value=String(mode==='edit'?gridSize(b):3);
   $('deleteBinderButton').classList.toggle('is-hidden',mode!=='edit');
   renderPicker('binderModalColors',pendingBinderColor,'modal-color');showModal('binderDialog');
 }
@@ -321,14 +344,14 @@ function collectionRender(){
  $('collectionOccupancy').textContent=`Ocupação: ${s.occupied}/${s.capacity} (${Math.round(100*s.occupied/Math.max(1,s.capacity))}%). Cartas demonstrativas contam apenas na ocupação.`;
  $('collectionGames').innerHTML=s.games.map(([g,n])=>`<div class="collection-game"><span>${esc(g)} · ${n}</span><progress max="${s.cards}" value="${n}"></progress></div>`).join('')||'<p>Nenhuma carta real neste escopo.</p>';
  const ac=acquisitionStats(binders.flatMap(b=>b.slots)),counts=duplicateCounts(binders);$('acquisitionStats').textContent=`Custo conhecido: ${ac.count?price(ac.cost):'Não informado'} (${ac.count} cartas) · Diferença estimada: ${ac.paired?price(ac.delta):'Não informado'} (${ac.paired} cartas comparáveis) · Grupos duplicados: ${[...counts.values()].filter(n=>n>1).length}`;filterOptions(binders);collectionHits=filterCollection(collectionFind($('collectionQuery').value,binders),collectionFilters(),counts);$('collectionCount').textContent=`${collectionHits.length} resultados (até 100 exibidos)`;
- $('collectionResults').innerHTML=collectionHits.slice(0,100).map(({b,c,i},j)=>`<button class="result-item" data-collection-hit="${j}"><span class="result-info"><strong>${esc(c.name)}</strong><small>${esc(b.name)} · ${esc(c.game)} · Página ${Math.floor(i/9)+1} · Espaço ${i+1} · ${esc(c.collectorNumber)}</small></span></button>`).join('')||'<p>Nenhuma carta encontrada.</p>';
+ $('collectionResults').innerHTML=collectionHits.slice(0,100).map(({b,c,i},j)=>`<button class="result-item" data-collection-hit="${j}"><span class="result-info"><strong>${esc(c.name)}</strong><small>${esc(b.name)} · ${esc(c.game)} · Página ${Math.floor(i/perPage(b))+1} · Espaço ${i+1} · ${esc(c.collectorNumber)}</small></span></button>`).join('')||'<p>Nenhuma carta encontrada.</p>';
  $('collectionSortBinder').textContent=b.name;collectionPreview=null;$('collectionPreview').textContent='Gere uma prévia antes de aplicar.';$('collectionApply').disabled=true;
  $('collectionUndo').disabled=!collectionUndo||collectionUndo.b!==b||!collectionUndo.after.every((c,i)=>b.slots[i]===c)||b.slots.length!==collectionUndo.after.length;
 }
 function collectionPlan(){if(denyWrite())return;const b=activeBinder(),before=b.slots.slice(),after=collectionOrder(before,$('collectionSortKey').value,$('collectionDirection').value==='desc');collectionPreview={b,before,after};$('collectionPreview').innerHTML=`<p>${after.filter((c,i)=>c!==before[i]&&c).length} cartas mudarão de espaço. Espaços vazios ficarão no final.</p>`+after.map((c,i)=>c?`<div>${i+1}. ${esc(c.name)} · antes: ${before.indexOf(c)+1}</div>`:'').filter(Boolean).slice(0,100).join('');$('collectionApply').disabled=false;}
 function collectionApply(){if(denyWrite())return false;const p=collectionPreview;if(animating||!p||p.b!==activeBinder()||p.b.slots.length!==p.before.length||!p.before.every((c,i)=>p.b.slots[i]===c))return false;if(!window.confirm('Aplicar a organização neste fichário?'))return false;p.b.slots=p.after.slice();if(!persist()){p.b.slots=p.before.slice();return false;}collectionUndo=p;render();collectionRender();toast('Fichário organizado.');return true;}
 function collectionRestore(){if(denyWrite())return false;const p=collectionUndo;if(animating||!p||p.b!==activeBinder()||p.b.slots.length!==p.after.length||!p.after.every((c,i)=>p.b.slots[i]===c))return false;p.b.slots=p.before.slice();if(!persist()){p.b.slots=p.after.slice();return false;}collectionUndo=null;render();collectionRender();toast('Organização desfeita.');return true;}
-function collectionJump(j){const h=collectionHits[j];if(animating||!h||!state.binders.includes(h.b)||h.b.slots[h.i]!==h.c)return false;const old=state.activeBinderId,oldSpread=spreadIndex;state.activeBinderId=h.b.id;spreadIndex=Math.floor(h.i/PER_SPREAD);if(!accountReadOnly&&!persist()){state.activeBinderId=old;spreadIndex=oldSpread;return false;}closeModal('collectionDialog');render();return true;}
+function collectionJump(j){const h=collectionHits[j];if(animating||!h||!state.binders.includes(h.b)||h.b.slots[h.i]!==h.c)return false;const old=state.activeBinderId,oldSpread=spreadIndex;state.activeBinderId=h.b.id;spreadIndex=Math.floor(h.i/perSpread(h.b));if(!accountReadOnly&&!persist()){state.activeBinderId=old;spreadIndex=oldSpread;return false;}closeModal('collectionDialog');render();return true;}
 function setupCollection(){
  $('collectionButton').addEventListener('click',()=>{if(animating)return;collectionRender();showModal('collectionDialog');});
  for(const id of ['collectionScope','collectionQuery'])$(id).addEventListener(id==='collectionQuery'?'input':'change',collectionRender);
@@ -348,6 +371,15 @@ function setupEvents(){
   $('newBinderButton').addEventListener('click',()=>openBinder('create'));
   $('renameBinderButton').addEventListener('click',()=>openBinder('edit'));
   $('addPagesButton').addEventListener('click',addPages);
+  $('removePageButton').addEventListener('click',askDeletePage);
+  $('viewPages').addEventListener('change',e=>changeView(Number(e.target.value)));
+  $('focusBinder').addEventListener('click',toggleFocus);
+  $('binderQuery').addEventListener('input',binderSearch);
+  $('binderQuery').addEventListener('focus',binderSearch);
+  $('binderQuery').addEventListener('keydown',e=>{if(e.key==='Escape'){$('binderSearchResults').hidden=true;e.stopPropagation();}if(e.key==='Enter'){const h=$('binderSearchResults').querySelector('[data-binder-hit]');if(h){e.preventDefault();jumpBinderHit(Number(h.dataset.binderHit));}}});
+  $('binderSearchResults').addEventListener('click',e=>{const h=e.target.closest('[data-binder-hit]');if(h)jumpBinderHit(Number(h.dataset.binderHit));});
+  $('pageJump').addEventListener('change',e=>{const v=Number(e.target.value);if(!animating&&Number.isInteger(v)&&v>=1&&v<=activeBinder().slots.length/perPage(activeBinder())){spreadIndex=Math.floor((v-1)/viewPages);render();}});
+  document.addEventListener('click',e=>{if(!e.target.closest('#binderSearch'))$('binderSearchResults').hidden=true;});
   $('addCardButton').addEventListener('click',()=>openAdd());
 
 
@@ -360,9 +392,10 @@ function setupEvents(){
   $('binderModalColors').addEventListener('click',e=>{const node=e.target.closest('[data-modal-color]');if(!node)return;pendingBinderColor=node.dataset.modalColor;renderPicker('binderModalColors',pendingBinderColor,'modal-color');});
   $('binderForm').addEventListener('submit',e=>{
     e.preventDefault();if(denyWrite())return;const name=String(new FormData(e.target).get('binderName')||'').trim();if(!name){toast('Informe o nome do fichário.','error');return;}
-    if(binderMode==='edit'){activeBinder().name=name;if(activeBinder().color!==pendingBinderColor)activeBinder().customColor='';activeBinder().color=pendingBinderColor;}
-    else {if(state.binders.length>=50){toast('Limite de 50 fichários atingido.','error');return;}const b={id:uid(),name,color:pendingBinderColor,slots:blankSlots()};state.binders.push(b);state.activeBinderId=b.id;spreadIndex=0;}
-    persist();closeModal('binderDialog');render();toast(binderMode==='edit'?'Fichário atualizado.':'Novo fichário criado.');
+    const n=Number($('binderGridSize').value);if(![1,2,3,4].includes(n))return;const oldState=state,oldSpread=spreadIndex;state={...state,binders:state.binders.slice()};
+    if(binderMode==='edit'){const b=activeBinder(),next={...b,name,color:pendingBinderColor};if(b.color!==pendingBinderColor)next.customColor='';if(gridSize(b)!==n){if(!window.confirm('Alterar o tamanho reorganiza a divisão das páginas, preservando todas as cartas e sua ordem. Continuar?')){state=oldState;return;}try{next.slots=resizeSlots(b,n);}catch(err){state=oldState;toast(err.message,'error');return;}next.gridSize=n;spreadIndex=0;}state.binders[state.binders.indexOf(b)]=next;}
+    else {if(state.binders.length>=50){state=oldState;toast('Limite de 50 fichários atingido.','error');return;}const b={id:uid(),name,color:pendingBinderColor,gridSize:n,slots:blankSlots(n*n*4)};state.binders.push(b);state.activeBinderId=b.id;spreadIndex=0;}
+    if(!persist()){state=oldState;spreadIndex=oldSpread;return;}collectionUndo=null;    closeModal('binderDialog');render();toast(binderMode==='edit'?'Fichário atualizado.':'Novo fichário criado.');
   });
   $('deleteBinderButton').addEventListener('click',()=>deleteBinder(activeBinder().id));
   $('pageDots').addEventListener('click',e=>{const dot=e.target.closest('[data-jump]');if(!dot||animating)return;spreadIndex=Number(dot.dataset.jump);render();});
@@ -421,7 +454,7 @@ function setupEvents(){
   document.addEventListener('keydown',e=>{
     if([...document.querySelectorAll('dialog')].some(d=>d.open))return;
     const tag=document.activeElement?.tagName;if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT')return;
-    if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1);
+    if(e.key==='Escape'&&focusBinder){toggleFocus();return;}if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1);
   });
   document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();}));
 }
@@ -441,15 +474,15 @@ function moveCard(from,to){
   persist();render();
   return true;
 }
-let physicalTurn = d=>{if(spreadIndex+d>=0&&spreadIndex+d<activeBinder().slots.length/PER_SPREAD){spreadIndex+=d;render();}};
-window.cardfolioCloud={setReadOnly:locked=>{accountReadOnly=!!locked;if(locked){for(const id of ['addDialog','editDialog','binderDialog'])closeModal(id);}},snapshot:()=>JSON.parse(JSON.stringify(state)),summary:()=>{const s=collectionStats(state.binders);return {binders:s.binders,cards:s.cards,occupied:s.occupied,capacity:s.capacity};},guest:()=>loadState(),clean:cleanLibrary,empty:()=>({version:1,activeBinderId:'binder-main',binders:[{id:'binder-main',name:'Minha coleção',color:'violet',slots:blankSlots()}]}),canReplace:()=>!animating&&!mypBusy,replace:(library,writer)=>{
+let physicalTurn = d=>{if(spreadIndex+d>=0&&spreadIndex+d<spreadCount(activeBinder())){spreadIndex+=d;render();}};
+window.cardfolioCloud={setReadOnly:locked=>{accountReadOnly=!!locked;if(locked){for(const id of ['addDialog','editDialog','binderDialog'])closeModal(id);}},snapshot:()=>JSON.parse(JSON.stringify(state)),summary:()=>{const s=collectionStats(state.binders);return {binders:s.binders,cards:s.cards,occupied:s.occupied,capacity:s.capacity};},guest:()=>loadState(),clean:cleanLibrary,empty:()=>({version:2,activeBinderId:'binder-main',binders:[{id:'binder-main',name:'Minha coleção',color:'violet',gridSize:3,slots:blankSlots()}]}),canReplace:()=>!animating&&!mypBusy,replace:(library,writer)=>{
   const viewing=$('detailsDialog').open, oldBinder=activeBinder(), oldCard=viewing?oldBinder.slots[activeDetailSlot]:null;
   const remote=!!cloudWriter;state=cleanLibrary(library);cloudWriter=writer;
   if(remote&&state.binders.some(b=>b.id===oldBinder.id))state.activeBinderId=oldBinder.id;
   if(!remote)spreadIndex=0;
   if(viewing){const matches=[];if(oldCard)for(const b of state.binders) b.slots.forEach((c,i)=>{if(c?.id===oldCard.id)matches.push({b,i});});
-    if(matches.length===1){const {b,i}=matches[0];state.activeBinderId=b.id;activeDetailSlot=i;spreadIndex=Math.floor(i/PER_SPREAD);render();if(JSON.stringify(oldCard)===JSON.stringify(b.slots[i])&&$('detailSlotNumber'))$('detailSlotNumber').textContent=String(i+1).padStart(3,'0');else renderDetails();return;}
+    if(matches.length===1){const {b,i}=matches[0];state.activeBinderId=b.id;activeDetailSlot=i;spreadIndex=Math.floor(i/perSpread(b));render();if(JSON.stringify(oldCard)===JSON.stringify(b.slots[i])&&$('detailSlotNumber'))$('detailSlotNumber').textContent=String(i+1).padStart(3,'0');else renderDetails();return;}
     closeModal('detailsDialog');activeDetailSlot=null;toast('Carta removida ou não identificada na atualização remota.');
   }render();},download:library=>{const a=document.createElement('a');const url=URL.createObjectURL(new Blob([JSON.stringify(library,null,2)],{type:'application/json'}));a.href=url;a.download='cardfolio-pendente.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}};
-window.cardfolio={binder:activeBinder,spread:()=>spreadIndex,select:chooseSlot,preview:showPreview,hide:hidePreview,render:()=>render(),move:moveCard,busy:v=>animating=v,commit:d=>{spreadIndex+=d;render();},attach:(refresh,turner)=>{const old=render;render=()=>{old();refresh();};physicalTurn=turner;render();}};
+window.cardfolio={binder:activeBinder,spread:()=>spreadIndex,viewPages:()=>viewPages,select:chooseSlot,preview:showPreview,hide:hidePreview,render:()=>render(),move:moveCard,busy:v=>animating=v,commit:d=>{spreadIndex+=d;render();},attach:(refresh,turner)=>{const old=render;render=()=>{old();refresh();};physicalTurn=turner;render();}};
 $('scenePrev').onclick=()=>physicalTurn(-1);$('sceneNext').onclick=()=>physicalTurn(1);

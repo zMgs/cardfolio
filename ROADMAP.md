@@ -220,3 +220,8 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - [ ] SQL 021–023 em produção, rotação da chave exclusiva de exclusão e homologação do switch.
 - [ ] Validação de upload concorrente e revisão de liberação; não confundir homologação controlada com auditoria de segurança integral.
 - V10: priorizar MVP de compartilhamento privado por padrão e links revogáveis, sem exposição de IDs privados, e-mail, custos ou dados de outros fichários. Adiar recursos sociais não essenciais.
+
+## V9.0.9 — Binder Experience (candidata à homologação)
+- Busca contextual no cabeçalho, grades variáveis, uma/duas páginas, modo tela cheia, remoção segura de páginas vazias.
+- Formato de coleção v2 com proteção de downgrade, compatibilidade de importação v1 e Smart Merge conservador.
+- Próximo: homologação, revisão de design com o usuário, V10 (perfil público e compartilhamento), publicação ampla após aprovação.

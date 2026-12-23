@@ -288,3 +288,20 @@ SELECT mode,test_user FROM public.cardfolio_deletion_control;
 A pausa não desfaz uma remoção já enviada ao Storage/Auth, nem cancela solicitações automaticamente. Uma exclusão já iniciada permanece bloqueada até retomada autorizada e não pode ser cancelada; uma solicitação não iniciada pode ser cancelada ou expira normalmente. Em falha grave, revogar a chave dedicada também impede novas chamadas privilegiadas; isso interrompe status/cancelamento até restaurar uma chave válida. Não reabilitar RPCs legados em rollback de frontend. O switch central não substitui a segurança da chave administrativa, nem elimina a janela entre a autorização SQL e a chamada externa. O cenário de upload simultâneo ainda requer validação específica. As auditorias SQL não inspecionam backups ou armazenamento físico interno do provedor.
 
 Validação local: 22 suítes JS; testes Chromium de conta/dados (320, 375, 1280 px) e revisão de exclusão (375, 1280 px) com serviços simulados; SQL de instalação e auditoria ainda precisa ser executado no Supabase real. O MYP independente não foi alterado.
+
+## V9.0.9 — Binder Experience
+
+- Busca local ao fichário por nome armazenado, coleção, código da edição, número, TCG, raridade, idioma e condição. Aceita termos parciais e ignora acentos. Selecionar um resultado abre a página e a ficha da carta. Não traduz automaticamente nomes entre idiomas.
+- Tamanhos 1×1, 2×2, 3×3 e 4×4 por página. Fichários antigos continuam 3×3. A alteração preserva as cartas, IDs, posições absolutas e ordem, recalculando a paginação. Mantém o número de páginas quando possível e amplia quando necessário para acomodar as cartas; somente espaços vazios finais podem ser descartados. Limite de 3600 espaços por fichário.
+- Visualização de 1 ou 2 páginas, preferência local do navegador; modo Tela cheia ocupa a janela do navegador. Em uma página, a transição é direta; duas páginas mantêm a animação 3D. Uma última página sem par tem lado direito vazio e não interativo. As setas e o campo Ir à página permitem navegar.
+- Adicionar páginas acrescenta uma no modo individual ou duas no modo duplo. Remover página permite indicar qualquer página vazia, preserva pelo menos uma página e renumera as seguintes. Nenhuma carta é removida por essa operação.
+- Backup JSON v2 inclui gridSize; a nova versão importa backups v1. O banco passa a aceitar versões 1 e 2 e impede downgrade de uma coleção v2 por versões antigas do app. Feche abas antigas e atualize todos os dispositivos. Não faça rollback do front-end para v9.0.8.5 após salvar dados v2; use a nova versão com backup prévio, sem sobrescrever dados novos inadvertidamente.
+- Smart Merge preserva mudanças compatíveis e sinaliza conflito conservadoramente quando a estrutura das páginas e os cartões são alterados simultaneamente.
+
+### Implantação
+1. Exporte backup das coleções, aguarde sincronização e feche as abas antigas em todos os dispositivos.
+2. Execute `supabase/024_binder_layout_version.sql` no SQL Editor. Não altera linhas existentes, RLS, Storage ou autenticação. Em caso de erro, não publique.
+3. Envie os arquivos do ZIP de atualização, preservando as pastas, e aguarde o deployment. Atualize o cache nos dispositivos.
+4. Teste em fichário descartável antes de redimensionar coleções reais. Confirme a sincronização, backup v1/v2, pesquisa, navegação, drag & drop, e bloqueio de alterações durante solicitação de exclusão.
+
+Validação local: 22 suítes JS aprovadas (inclui teste MYP com o pacote independente original); Chromium HTML/CSS/JS sem WebGL em 320, 375, 768 e 1280 px, e regressão de exclusão em 375/1280 px com API simulada. Migração SQL e renderização WebGL em produção ainda precisam ser homologadas. Não foram feitos deploys nem alterações em bancos reais. A publicação ampla fica para depois do trabalho de design e da V10.
