@@ -148,3 +148,8 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - Widget externo em origem própria, CSP restrita, nenhum acesso à sessão do Cardfolio.
 - [ ] Publicar e verificar projeto independente.
 - [ ] Homologar widget real desktop/mobile e regressão antes de V9.0.7.
+
+### V9.0.6.2 — MYP Cards Layout & Links
+- V9.0.6.1: cotação, recarregar, desktop/mobile e regressões aprovados pelo usuário; botão do widget e layout requerem ajuste.
+- [x] Centralização, ajuste de altura e abertura de novas abas mantendo origem externa e bloqueio de navegação superior.
+- [ ] Homologação no navegador real; limpeza manual da V9.0.6 não repetida nesta rodada.

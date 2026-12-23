@@ -54,17 +54,25 @@ function mypManual(){const c=activeBinder().slots[activeDetailSlot];if(!c)return
 let mypBusy=false;
 async function mypLookup(){if(mypBusy)return;const c=activeBinder().slots[activeDetailSlot], out=$('mypResults');if(!c||!out)return;mypBusy=true;out.textContent='Consultando…';try{const r=await fetch('/api/mypcards?q='+encodeURIComponent(c.name),{signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Consulta indisponível');if(!Array.isArray(d.cards))throw Error('Resposta inválida');if(activeBinder().slots[activeDetailSlot]!==c||!$('detailsDialog').open)return;out.textContent='Confirme a impressão correta (edição e número).';for(const item of d.cards){const m=mypClean({id:item.internal_code,min:item.min_price,avg:item.avg_price,checkedAt:d.checkedAt});if(!m)continue;const b=document.createElement('button');b.className='button button-ghost';b.style.display='block';b.textContent=[item.name_en||item.name_pt,item.edition_en||item.edition_pt,item.edition_code,item.card_code,price(m.min)].filter(Boolean).join(' · ');b.onclick=()=>{if(activeBinder().slots[activeDetailSlot]!==c)return;if(!window.confirm('Vincular esta impressão? A cotação não distingue conservação, idioma ou foil.'))return;const old=c.myp;c.myp=m;if(!persist()){c.myp=old;return;}render();renderDetails();};out.appendChild(b);if(Array.isArray(item.prices)){const details=document.createElement('small');details.style.display='block';details.textContent=item.prices.map(p=>[p.language,p.printing,price(mypNumber(p.min_price))].filter(Boolean).join(' · ')).join(' | ');out.appendChild(details);}}if(!d.cards.length)out.textContent='Nenhuma carta encontrada.';}catch(e){out.textContent='Consulta automática indisponível. O widget e o vínculo manual continuam disponíveis. '+(e.message.includes('HTTP')?e.message:'Tente novamente mais tarde.');}finally{mypBusy=false;}}
 const MYP_WIDGET_ORIGIN = 'https://cardfolio-myp-widget.vercel.app';
+// The isolated widget may report only its layout height; never accept navigation or data commands.
+window.addEventListener('message',event=>{
+ const frame=$('mypWidget')?.firstElementChild;
+ if(!frame||frame.tagName!=='IFRAME'||!frame.contentWindow||event.source!==frame.contentWindow||event.origin!==MYP_WIDGET_ORIGIN)return;
+ const data=event.data;
+ if(!data||data.type!=='cardfolio:myp-widget-height'||!Number.isSafeInteger(data.height)||data.height<1||data.height>2000)return;
+ frame.style.height=Math.max(48,Math.min(480,data.height))+'px';
+});
 function mypWidget(c){
  const host=$('mypWidget');if(!host||!c?.myp)return;
  const id=c.myp.id;if(!Number.isSafeInteger(id)||id<=0)return;
  // Never allow scripts + same-origin on the authenticated application's own origin.
  const url=new URL('/',MYP_WIDGET_ORIGIN);
  if(url.protocol!=='https:'||url.origin===location.origin){host.textContent='Origem do widget inválida. Use o link do marketplace.';return;}
- url.searchParams.set('id',String(id));
+ url.searchParams.set('id',String(id));url.searchParams.set('v','1.1');
  const frame=document.createElement('iframe');
- frame.setAttribute('sandbox','allow-scripts allow-same-origin');
+ frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
  frame.referrerPolicy='no-referrer';frame.title='Cotação oficial MYP Cards (origem independente)';
- frame.src=url.href;frame.style.cssText='width:100%;height:240px;border:0;display:block;';
+ frame.src=url.href;frame.style.cssText='width:100%;height:170px;border:0;display:block;margin:0 auto;';
  const help=document.createElement('small');help.textContent='Se a cotação não carregar, use Recarregar widget ou o link do marketplace abaixo.';
  host.replaceChildren(frame,help);
 }
