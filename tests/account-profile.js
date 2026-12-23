@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+(async()=>{
+ const {profileView,profilePayload,validAvatar,profileStore,googlePhoto,cleanName}=await import('data:text/javascript;base64,'+Buffer.from(read('account-profile.js')).toString('base64'));
+ const avatar='data:image/jpeg;base64,abcd',google='https://lh3.googleusercontent.com/a/example';
+ const u={id:'A',email:'test@example.test',email_confirmed_at:'now',user_metadata:{name:'  Meu   Nome '},identities:[{provider:'email'},{provider:'google',identity_data:{picture:google}}]};
+ assert.equal(profileView(u,null).name,'Meu Nome');assert.equal(profileView(u,null).photo,'');assert.equal(profileView(u,null).initials,'MN');assert(profileView(u,null).verified);assert(profileView(u,null).emailLinked);assert(profileView(u,null).googleLinked);
+ assert.equal(profileView(u,{display_name:'Novo',avatar_mode:'google'}).photo,google);assert.equal(profileView(u,{display_name:'Novo',avatar_mode:'custom',avatar_data:avatar}).photo,avatar);assert.equal(profileView(u,{avatar_mode:'custom',avatar_data:'javascript:x'}).photo,'');
+ for(const bad of ['http://lh3.googleusercontent.com/a','https://lh3.googleusercontent.com.evil.test/a','https://user@lh3.googleusercontent.com/a','https://lh3.googleusercontent.com:444/a','javascript:alert(1)'])assert.equal(googlePhoto({identities:[{provider:'google',identity_data:{picture:bad}}]}),'');
+ assert(!validAvatar('data:image/svg+xml;base64,abcd'));assert(!validAvatar('data:image/jpeg;base64,'+'a'.repeat(100000)));assert.equal(cleanName('a'.repeat(100)).length,80);
+ assert.deepEqual(profilePayload('A',' Nome ','initials',avatar),{user_id:'A',display_name:'Nome',avatar_mode:'initials',avatar_data:null});assert.throws(()=>profilePayload('A',' ','initials'));assert.throws(()=>profilePayload('A','Nome','custom',null));
+ let current=true,payload,release;const q={select(){return q},eq(k,v){assert.equal(k,'user_id');assert.equal(v,'A');return q},maybeSingle:async()=>({data:null}),upsert(v){payload=v;return q},single:()=>new Promise(r=>release=r)};const client={from(t){assert.equal(t,'cardfolio_profiles');return q}};const store=profileStore(client,'A',()=>current);assert.equal(await store.read(),null);const pending=store.save('A','custom',avatar);assert.equal(payload.user_id,'A');current=false;release({data:payload});await assert.rejects(pending,/Conta alterada/);await assert.rejects(store.read(),/Conta alterada/);
+ const sql=read('supabase/010_private_profiles.sql');assert.match(sql,/enable row level security/);assert.match(sql,/as restrictive for all to authenticated/);assert.match(sql,/auth\.uid\(\)/);assert(!/cardfolio_libraries|storage\.objects/.test(sql));assert.match(sql,/char_length\(avatar_data\) <= 100000/);
+ console.log('OK: profile defaults, private owner-bound writes, identity switch, photo URL allowlist, size and format limits (mock/static).');
+})().catch(e=>{console.error(e);process.exitCode=1});
