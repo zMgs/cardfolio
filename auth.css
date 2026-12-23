@@ -17,3 +17,5 @@
 
 /* Explicit avatar removal, confirmed by saving the profile. */
 #profileRemove{color:#e8b3bc;border-color:#78525f;margin-top:0}
+
+.account-danger{margin-top:14px;padding:12px;border:1px solid #78525f;border-radius:10px;min-width:0}.account-danger h3{font-size:15px;color:#e8b3bc;margin:0 0 8px}.account-danger .danger-action{color:#f2b7bd;border-color:#78525f}.account-danger input:not([type=checkbox]){max-width:100%;min-width:0}#dataMessage{overflow-wrap:anywhere;color:#c8baff}

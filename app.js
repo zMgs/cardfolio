@@ -436,7 +436,7 @@ function moveCard(from,to){
   return true;
 }
 let physicalTurn = d=>{if(spreadIndex+d>=0&&spreadIndex+d<activeBinder().slots.length/PER_SPREAD){spreadIndex+=d;render();}};
-window.cardfolioCloud={summary:()=>{const s=collectionStats(state.binders);return {binders:s.binders,cards:s.cards,occupied:s.occupied,capacity:s.capacity};},guest:()=>loadState(),clean:cleanLibrary,empty:()=>({version:1,activeBinderId:'binder-main',binders:[{id:'binder-main',name:'Minha coleção',color:'violet',slots:blankSlots()}]}),canReplace:()=>!animating&&!mypBusy,replace:(library,writer)=>{
+window.cardfolioCloud={snapshot:()=>JSON.parse(JSON.stringify(state)),summary:()=>{const s=collectionStats(state.binders);return {binders:s.binders,cards:s.cards,occupied:s.occupied,capacity:s.capacity};},guest:()=>loadState(),clean:cleanLibrary,empty:()=>({version:1,activeBinderId:'binder-main',binders:[{id:'binder-main',name:'Minha coleção',color:'violet',slots:blankSlots()}]}),canReplace:()=>!animating&&!mypBusy,replace:(library,writer)=>{
   const viewing=$('detailsDialog').open, oldBinder=activeBinder(), oldCard=viewing?oldBinder.slots[activeDetailSlot]:null;
   const remote=!!cloudWriter;state=cleanLibrary(library);cloudWriter=writer;
   if(remote&&state.binders.some(b=>b.id===oldBinder.id))state.activeBinderId=oldBinder.id;

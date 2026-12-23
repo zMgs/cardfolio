@@ -182,3 +182,14 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - [x] 21 JS suites and browser fixtures (profile/Google layout and modal gesture regressions) passed locally.
 - [ ] Homologate photo removal, modal behavior on real devices, and MYP Cards regression.
 - [ ] V9.0.8.2 or next dedicated Account Management & Data Control phase: safe account deletion and identity confirmation; scope/version to be confirmed separately. V10.0 public sharing after privacy review.
+
+
+### V9.0.8.2 — Account Management & Data Control
+- V9.0.8.1: 19/19 testes aprovados pelo usuário.
+- [x] Exportação pessoal separada do backup.
+- [x] Fluxo de exclusão com OTP de e-mail, confirmação, fila privada, bloqueio de escrita por usuário, cancelamento antes da fase destrutiva e retomada em lotes via API do Storage.
+- [x] Feature flag desativada por padrão, allowlist de um UUID descartável; chave administrativa exclusiva do servidor; migrações de auditoria e isolamento preparadas.
+- [ ] Validar 013/014/015 no Supabase real; publicar inicialmente sem ativar exclusão.
+- [ ] Validar OTP (incluindo conta Google), isolamento de gravação, cancelamento, exclusão de conta descartável, falhas parciais e integração real com Supabase.
+- [ ] Política completa, SMTP para abertura pública, limites de abuso, auditoria concorrência e dependências.
+- [ ] V10.0 Public Collection & Sharing após homologação e revisão de privacidade.

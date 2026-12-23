@@ -30,5 +30,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/account-deletion.js": {
+      "maxDuration": 60
+    }
+  }
 }
