@@ -153,3 +153,10 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - V9.0.6.1: cotação, recarregar, desktop/mobile e regressões aprovados pelo usuário; botão do widget e layout requerem ajuste.
 - [x] Centralização, ajuste de altura e abertura de novas abas mantendo origem externa e bloqueio de navegação superior.
 - [ ] Homologação no navegador real; limpeza manual da V9.0.6 não repetida nesta rodada.
+
+### V9.0.7 — Social Login (Google)
+- V9.0.6.2: 10/10 testes de homologação aprovados pelo usuário; novo ponto de recuperação. Supabase 15/15 e isolamento PASS; limpeza manual V9.0.6 não repetida.
+- [x] Botão Google e fluxo OAuth via Supabase, limitado à origem de produção; preservação do UUID e do login anterior por design; aviso técnico atualizado.
+- [ ] Configuração Google Cloud/Supabase e homologação OAuth real, inclusive mesmo UUID com e-mail confirmado, nova conta, cancelamento, login anterior, recuperação e mobile.
+- [ ] Revisão PKCE e sessões, auditoria de dependências, política completa e publicação/verificação Google antes de abertura pública.
+- [ ] V9.0.8 Account Experience; V10.0 Public Collection & Sharing.

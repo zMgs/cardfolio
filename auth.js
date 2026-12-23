@@ -1,3 +1,4 @@
+import {googleAvailable,googleAuthorization,googleReturnFailed} from './google-auth.js?v=9.0.7';
 import {cloudLibrary} from './cloud.js?v=9.0.6';
 import {mergeLibrary} from './smart-merge.js?v=9.0.6';
 import {imageStorage} from './image-storage.js?v=9.0.6';
@@ -9,7 +10,11 @@ const fields=form.elements;
 const pointers=new Set();
 let storagePlanAt=0, autoEnabled=false, leaving=false;
 let channel, cloud, imageCodec, storageManager, storagePlan=null, storageBusy=false, initialized=false, identity=null;
-let client, session=null, mode='login', busy=false, recovery=false;
+let client, session=null, mode='login', busy=false, recovery=false, authOrigin='', googleLeaving=false;
+const googleMarker='cardfolio-google-oauth-v9';
+let googleStarted=false;try{googleStarted=sessionStorage.getItem(googleMarker)==='1';sessionStorage.removeItem(googleMarker);}catch{}
+const googleFailed=googleReturnFailed(location,googleStarted);
+if(googleFailed){const u=new URL(location.href);for(const k of ['error','error_code','error_description'])u.searchParams.delete(k);const h=new URLSearchParams(u.hash.slice(1));for(const k of ['error','error_code','error_description'])h.delete(k);u.hash=h.toString();history.replaceState(history.state,'',u.pathname+u.search+u.hash);}
 const redirect=location.origin+'/';
 const message=t=>{$('accountMessage').textContent=t;};
 function render(next=mode){
@@ -30,6 +35,8 @@ function render(next=mode){
   $('accountSubmit').textContent=change?'Salvar nova senha':reset?'Enviar link':register?'Criar conta':'Entrar';
   $('accountSubmit').disabled=!client||busy;
   $('accountReset').hidden=signed||change||reset;
+  $('accountGoogleArea').hidden=signed||change||reset||location.origin!=='https://cardfolio-vercel.vercel.app';
+  $('accountGoogle').disabled=!googleAvailable({origin:location.origin,session,recovery,mode,busy,client});
   $('accountLogout').hidden=!session;
   $('accountLogout').disabled=busy;
   $('accountGuest').textContent=signed||change?'Fechar':'Continuar sem conta';
@@ -96,6 +103,18 @@ $('accountClose').onclick=$('accountGuest').onclick=()=>dialog.close();
 $('accountLogin').onclick=()=>switchMode('login');$('accountRegister').onclick=()=>switchMode('register');$('accountReset').onclick=()=>switchMode('reset');
 dialog.addEventListener('close',()=>{fields.password.value='';fields.confirm.value='';});
 async function run(action){if(busy||!client)return;busy=true;render();try{await action();}catch{message('Não foi possível concluir. Confira os dados, a conexão e tente novamente.');}finally{busy=false;fields.password.value='';fields.confirm.value='';render();}}
+$('accountGoogle').onclick=async()=>{
+  if(!googleAvailable({origin:location.origin,session,recovery,mode,busy,client}))return;
+  busy=true;render();message('Redirecionando para o Google…');
+  try{
+    const target=await googleAuthorization(client,authOrigin,location.origin);
+    if(session||recovery)throw Error('Identity changed');
+    try{sessionStorage.setItem(googleMarker,'1');}catch{}
+    googleLeaving=true;location.assign(target);
+  }catch{googleLeaving=false;try{sessionStorage.removeItem(googleMarker);}catch{}message('Não foi possível iniciar o login com Google. Tente novamente ou entre com e-mail e senha.');}
+  finally{if(!googleLeaving){busy=false;render();}}
+};
+window.addEventListener('pageshow',e=>{if(e.persisted&&googleLeaving){googleLeaving=false;busy=false;try{sessionStorage.removeItem(googleMarker);}catch{}render();message('Login com Google não concluído. Você pode tentar novamente.');}});
 form.addEventListener('submit',e=>{e.preventDefault();run(async()=>{
   const email=fields.email.value.trim(),password=fields.password.value;
   if((mode==='register'||mode==='change')&&(password.length<8||password!==fields.confirm.value)){message('Use pelo menos 8 caracteres e confirme a mesma senha.');return;}
@@ -117,6 +136,7 @@ try{
   const response=await fetch('/api/auth-config',{cache:'no-store'});if(!response.ok)throw Error();
   const config=await response.json();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.url)||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.key))throw Error();
   const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+  authOrigin=config.url;
   client=createClient(config.url,config.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit',storageKey:'cardfolio-auth-v9'}});
   const gate=$('cloudGate');
   const unlock=()=>{document.body.classList.remove('cloud-loading');gate.hidden=true;};
@@ -161,6 +181,7 @@ try{
           try{channel=client.channel('cardfolio-library-'+id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'cardfolio_libraries',filter:'user_id=eq.'+id},()=>{if(identity===id)void sync();}).subscribe(status=>{if(status==='SUBSCRIBED'&&identity===id)void sync();});}catch{ /* periodic fallback remains active */ }}
         else $('cloudStatus').textContent='Coleção local · visitante';
         unlock();
+        if(!id&&googleFailed&&!recovery){open();message('Login com Google não concluído. Tente novamente ou entre com e-mail e senha.');}
       }catch(e){console.warn("Cardfolio: falha de leitura",e?.code||e?.name||"unknown");fail();}
     },0);}
     render();
