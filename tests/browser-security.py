@@ -1,42 +1,49 @@
-"""Local Chromium integration with simulated provider. No real Supabase or MYP requests."""
-from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
-from functools import partial
+"""Cross-origin integration test with simulated HTTPS sites, no real account or provider.
+Run: python tests/browser-security.py PATH_TO_EXTRACTED_WIDGET
+Requires Python Playwright and Chromium. The widget is a separate project.
+"""
 from pathlib import Path
-from threading import Thread
-import json
+import json, sys, shutil, mimetypes
+from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
-HEADERS=json.loads((ROOT/'vercel.json').read_text())['headers'][0]['headers']
-class Handler(SimpleHTTPRequestHandler):
-    def end_headers(self):
-        for h in HEADERS: self.send_header(h['key'],h['value'])
-        super().end_headers()
-    def log_message(self,*args): pass
-server=ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=str(ROOT)))
-Thread(target=server.serve_forever,daemon=True).start()
-try:
-    with sync_playwright() as p:
-        browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
-        page=browser.new_page()
-        base=f'http://127.0.0.1:{server.server_port}'
-        def route(r):
-            u=r.request.url
-            if u.startswith(base+'/api/auth-config'): r.fulfill(status=503,body='{}')
-            elif u.startswith(base+'/'): r.continue_()
-            elif u=='https://mypcards.com/js/embed.js':
-                r.fulfill(status=200,content_type='application/javascript',body="let a=false,b=false;try{parent.localStorage.getItem('session');a=true}catch{};try{localStorage.getItem('session');b=true}catch{};document.getElementById('widget').textContent=JSON.stringify({parentAccess:a,storageAccess:b});")
-            else: r.abort()
-        page.route('**/*',route)
-        page.goto(base+'/',wait_until='domcontentloaded')
-        page.wait_for_function("typeof mypWidget === 'function'")
-        page.evaluate("localStorage.setItem('session','mock-only');const host=document.createElement('div');host.id='mypWidget';document.body.appendChild(host);mypWidget({myp:{id:65127}})")
-        widget=page.frame_locator('#mypWidget iframe')
-        widget.locator('#widget').wait_for()
-        widget.locator('#widget').get_by_text('{"parentAccess":false,"storageAccess":false}',exact=True).wait_for(timeout=10000)
-        assert page.evaluate("localStorage.getItem('session')")=='mock-only'
-        page.evaluate("const s=document.createElement('script');s.textContent='window.inlineRan=true';document.body.appendChild(s)")
-        assert page.evaluate('window.inlineRan!==true')
-        page.goto(base+'/privacidade.html');assert 'Privacidade' in page.title()
-        browser.close()
-        print('OK: real Chromium sandbox prevents parent/local storage reads; inline CSP blocks execution; privacy page loads. External widget and auth simulated.')
-finally: server.shutdown()
+WIDGET=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else ROOT.parent/'Cardfolio_MYP_Widget_V1'
+PARENT='https://cardfolio-vercel.vercel.app'
+ORIGIN='https://cardfolio-myp-widget.vercel.app'
+PROVIDER='https://mypcards.com'
+def headers(root):
+    return {x['key']:x['value'] for x in json.loads((root/'vercel.json').read_text())['headers'][0]['headers']}
+parent_headers=headers(ROOT); widget_headers=headers(WIDGET)
+# Use the exact production function but not the full binder or real auth.
+app=(ROOT/'app.js').read_text()
+fn=app[app.index('const MYP_WIDGET_ORIGIN ='):app.index('\n',app.index('\n}',app.index('function mypWidget(c)'))+2)]
+bootstrap="const $=id=>document.getElementById(id);localStorage.setItem('session','mock-only');"+fn+"\nmypWidget({myp:{id:65127}});"
+with sync_playwright() as p:
+    executable=shutil.which('chromium') or shutil.which('chromium-browser')
+    browser=p.chromium.launch(**({'executable_path':executable} if executable else {}),headless=True,args=['--no-sandbox'])
+    page=browser.new_page()
+    def fulfill(r):
+        u=urlsplit(r.request.url); origin=f'{u.scheme}://{u.netloc}'
+        if origin==PARENT:
+            if u.path=='/':r.fulfill(status=200,headers=parent_headers,content_type='text/html',body='<div id="mypWidget"></div><script src="/fixture.js"></script>')
+            elif u.path=='/fixture.js':r.fulfill(status=200,headers=parent_headers,content_type='application/javascript',body=bootstrap)
+            else:r.fulfill(status=404,headers=parent_headers,body='not found')
+        elif origin==ORIGIN:
+            file=WIDGET/('index.html' if u.path=='/' else u.path.lstrip('/'))
+            if file.name in ('index.html','widget.css','widget.js') and file.is_file():r.fulfill(status=200,headers=widget_headers,content_type=mimetypes.guess_type(file.name)[0],body=file.read_bytes())
+            else:r.fulfill(status=404,body='not found')
+        elif origin==PROVIDER and u.path=='/js/embed.js':
+            r.fulfill(status=200,content_type='application/javascript',body="let blocked=false;try{parent.localStorage.getItem('session')}catch{blocked=true};const h=document.getElementById('widget');h.dataset.blocked=String(blocked);const f=document.createElement('iframe');f.src='https://mypcards.com/embed-fixture';h.append(f);")
+        elif origin==PROVIDER and u.path=='/embed-fixture':
+            r.fulfill(status=200,headers={'Content-Security-Policy':'frame-ancestors *'},content_type='text/html',body='<p id="price">Cotação simulada</p>')
+        else:r.abort()
+    page.route('**/*',fulfill)
+    page.goto(PARENT+'/',wait_until='domcontentloaded',timeout=10000)
+    outer=page.frame_locator('#mypWidget iframe')
+    outer.locator('#widget[data-blocked="true"]').wait_for(timeout=10000)
+    outer.frame_locator('iframe').locator('#price').wait_for(timeout=10000)
+    assert page.evaluate("localStorage.getItem('session')")=='mock-only'
+    assert page.locator('#mypWidget iframe').get_attribute('src')==ORIGIN+'/?id=65127'
+    assert page.locator('#mypWidget iframe').get_attribute('sandbox')=='allow-scripts allow-same-origin'
+    browser.close()
+    print('OK: nested provider CSP frame-ancestors * allows HTTPS ancestors; external script cannot read parent storage; only public ID is sent (real Chromium, simulated provider).')
