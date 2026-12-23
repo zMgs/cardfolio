@@ -1,0 +1,42 @@
+-- Administrator only. Two saved accounts are required. No file or auth user is deleted.
+-- Simulates the freeze in a transaction, then rolls all temporary writes back.
+BEGIN;
+DO $$ DECLARE a uuid; b uuid; n bigint; rejected boolean; BEGIN
+ SELECT user_id INTO a FROM public.cardfolio_libraries WHERE user_id NOT IN (SELECT user_id FROM public.cardfolio_account_deletions) ORDER BY user_id LIMIT 1;
+ SELECT user_id INTO b FROM public.cardfolio_libraries WHERE user_id<>a AND user_id NOT IN (SELECT user_id FROM public.cardfolio_account_deletions) ORDER BY user_id LIMIT 1;
+ IF a IS NULL OR b IS NULL THEN RAISE EXCEPTION 'Need two active accounts with saved collections'; END IF;
+ PERFORM public.cardfolio_deletion_step(a,'begin',NULL);
+ IF public.cardfolio_deletion_step(a,'claim',gen_random_uuid())->>'state'<>'waiting' THEN RAISE EXCEPTION 'Grace period failed'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',a::text,true);
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+ EXECUTE 'set local role authenticated';
+ IF public.cardfolio_account_writable() THEN RAISE EXCEPTION 'Account not frozen'; END IF;
+ SELECT count(*) INTO n FROM public.cardfolio_libraries WHERE user_id=a;
+ IF n<>1 THEN RAISE EXCEPTION 'Read unexpectedly blocked'; END IF;
+ UPDATE public.cardfolio_libraries SET library=library WHERE user_id=a;
+ GET DIAGNOSTICS n=ROW_COUNT;
+ IF n<>0 THEN RAISE EXCEPTION 'Frozen direct write permitted'; END IF;
+ rejected:=false;
+ BEGIN PERFORM public.cardfolio_secure_commit(a,NULL,NULL,false); EXCEPTION WHEN insufficient_privilege THEN rejected:=true; END;
+ IF NOT rejected THEN RAISE EXCEPTION 'Frozen RPC write permitted'; END IF;
+ rejected:=false;
+ BEGIN PERFORM public.cardfolio_deletion_step(b,'begin',NULL); EXCEPTION WHEN insufficient_privilege THEN rejected:=true; END;
+ IF NOT rejected THEN RAISE EXCEPTION 'Client can call privileged RPC'; END IF;
+ EXECUTE 'reset role';
+ PERFORM set_config('request.jwt.claim.sub',b::text,true);
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated')::text,true);
+ EXECUTE 'set local role authenticated';
+ IF NOT public.cardfolio_account_writable() THEN RAISE EXCEPTION 'Other account blocked'; END IF;
+ UPDATE public.cardfolio_libraries SET library=library WHERE user_id=b;
+ GET DIAGNOSTICS n=ROW_COUNT;
+ IF n<>1 THEN RAISE EXCEPTION 'Other account write blocked'; END IF;
+ EXECUTE 'reset role';
+ IF public.cardfolio_deletion_step(a,'cancel',NULL)->>'state'<>'none' THEN RAISE EXCEPTION 'Cancellation failed'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',a::text,true);
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+ EXECUTE 'set local role authenticated';
+ IF NOT public.cardfolio_account_writable() THEN RAISE EXCEPTION 'Cancellation did not restore writes'; END IF;
+ EXECUTE 'reset role';
+END $$;
+ROLLBACK;
+SELECT 'PASS: account freeze isolated; grace and cancellation verified; all temporary writes rolled back' AS result;
