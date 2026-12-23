@@ -199,3 +199,9 @@ Configuração antes de publicar:
 5. Contingência: desabilite Google no Supabase e restaure os arquivos da V9.0.6.2, sem excluir identidades ou coleções. Desabilitar provedor não revoga automaticamente sessões já emitidas. Os dados das contas Google continuam no banco.
 
 Referências: https://supabase.com/docs/guides/auth/social-sign-in/auth-google ; https://supabase.com/docs/guides/auth/auth-identity-linking ; https://supabase.com/docs/guides/auth/redirect-urls . Testes locais são mocks/estáticos, não provam OAuth real. Manual linking entre e-mails diferentes e exclusão de conta não implementados. Limpeza manual V9.0.6 ainda não repetida.
+
+### V9.0.7.1 — Google Button Layout
+
+Correção visual: a regra global `svg{width:100%;height:100%}` de styles.css prevalecia sobre os atributos SVG de 20 px do botão Google. O CSS do botão agora limita o ícone a 20 × 20 px, reserva sua largura no flex e permite a quebra do texto em telas estreitas. O HTML atualiza a versão do auth.css e envolve o texto em span. Nenhuma alteração no JavaScript OAuth, Supabase, Google Cloud, Vercel ou projeto MYP Cards. O usuário confirmou login Google nas duas contas existentes, com os UUIDs originais e bibliotecas presentes. A terceira conta sem Google é esperada. Homologação visual e demais fluxos OAuth pendentes.
+
+Atualizar `index.html`, `auth.css`, `README.md`, `ROADMAP.md` e adicionar `tests/google-button-layout.py`. Teste de layout local: `python tests/google-button-layout.py` (Playwright e Chromium instalados, sem serviços externos).

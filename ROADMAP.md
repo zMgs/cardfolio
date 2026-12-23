@@ -160,3 +160,9 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - [ ] Configuração Google Cloud/Supabase e homologação OAuth real, inclusive mesmo UUID com e-mail confirmado, nova conta, cancelamento, login anterior, recuperação e mobile.
 - [ ] Revisão PKCE e sessões, auditoria de dependências, política completa e publicação/verificação Google antes de abertura pública.
 - [ ] V9.0.8 Account Experience; V10.0 Public Collection & Sharing.
+
+### V9.0.7.1 — Google Button Layout
+- [x] Login Google em duas contas existentes confirmado pelo usuário; auditoria mostra os UUIDs originais, identidades e bibliotecas presentes. Terceira conta sem Google não é falha.
+- [x] Corrigir conflito de dimensões SVG no botão Google e invalidar cache do CSS.
+- [ ] Homologar layout desktop/mobile, novos usuários Google, cancelamento, login por senha, recuperação e regressões.
+- [ ] V9.0.8 Account Experience; V10.0 Public Collection & Sharing.
