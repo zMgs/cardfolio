@@ -193,3 +193,10 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - [ ] Validar OTP (incluindo conta Google), isolamento de gravação, cancelamento, exclusão de conta descartável, falhas parciais e integração real com Supabase.
 - [ ] Política completa, SMTP para abertura pública, limites de abuso, auditoria concorrência e dependências.
 - [ ] V10.0 Public Collection & Sharing após homologação e revisão de privacidade.
+
+### V9.0.8.3 — Deletion Review UX
+- [x] Separar espera em modo leitura de remoção irreversível.
+- [x] Fechar e reabrir Minha conta, navegar na coleção e revisar ou cancelar solicitação após 60s.
+- [x] Aviso persistente de solicitação pendente; confirmação final explícita; travas de escrita existentes preservadas.
+- [ ] Homologar fluxo de revisão no ambiente publicado, auditar antes/depois e excluir apenas conta descartável.
+- [ ] Revisar segurança e condições de liberação geral antes de V10.0.

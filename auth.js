@@ -1,5 +1,5 @@
-import {accountData} from './account-data.js?v=9.0.8.2';
-import {accountCenter} from './account-center.js?v=9.0.8.1';
+import {accountData} from './account-data.js?v=9.0.8.3';
+import {accountCenter} from './account-center.js?v=9.0.8.3';
 import {googleAvailable,googleAuthorization,googleReturnFailed} from './google-auth.js?v=9.0.7';
 import {cloudLibrary} from './cloud.js?v=9.0.6';
 import {mergeLibrary} from './smart-merge.js?v=9.0.6';
@@ -18,9 +18,10 @@ let googleStarted=false;try{googleStarted=sessionStorage.getItem(googleMarker)==
 const googleFailed=googleReturnFailed(location,googleStarted);
 if(googleFailed){const u=new URL(location.href);for(const k of ['error','error_code','error_description'])u.searchParams.delete(k);const h=new URLSearchParams(u.hash.slice(1));for(const k of ['error','error_code','error_description'])h.delete(k);u.hash=h.toString();history.replaceState(history.state,'',u.pathname+u.search+u.hash);}
 const redirect=location.origin+'/';
-let accountReady=false, deletionFrozen=false;
-const center=accountCenter({getSession:()=>session,getClient:()=>client,isReady:()=>accountReady&&!!session&&!recovery&&session.user.id===identity,isBusy:()=>busy||deletionFrozen,redirect,dialog,summary:()=>window.cardfolioCloud?.summary?.()});
-const data=accountData({getSession:()=>session,getClient:()=>client,ready:()=>accountReady&&!!session&&!recovery&&session.user.id===identity,isBusy:()=>busy,canBegin:()=>accountReady&&!!cloud&&!cloud.dirty()&&!storageBusy&&!busy&&!deletionFrozen&&navigator.onLine,freeze:locked=>{deletionFrozen=locked;document.querySelector('.app-shell').inert=locked;if(locked&&!dialog.open)dialog.showModal();center.render();},onDeleted:id=>{if(identity!==id)return;accountReady=false;deletionFrozen=true;try{sessionStorage.removeItem('cardfolio-pending-v9:'+id);localStorage.removeItem('cardfolio-auto-storage-v9:'+id);localStorage.removeItem('cardfolio-auth-v9');}catch{}session=null;location.replace(location.origin+'/');},snapshot:()=>window.cardfolioCloud?.snapshot?.(),pending:()=>!!cloud?.dirty(),dialog});
+let accountReady=false, deletionFrozen=false, deletionHardLock=false;
+const cannotCloseAccount=()=>deletionHardLock||data.working();
+const center=accountCenter({getSession:()=>session,getClient:()=>client,isReady:()=>accountReady&&!!session&&!recovery&&session.user.id===identity,isBusy:()=>busy||deletionHardLock,isReadOnly:()=>deletionFrozen,canNavigate:()=>!data.working()&&!deletionHardLock,redirect,dialog,summary:()=>window.cardfolioCloud?.summary?.()});
+const data=accountData({getSession:()=>session,getClient:()=>client,ready:()=>accountReady&&!!session&&!recovery&&session.user.id===identity,isBusy:()=>busy,canBegin:()=>accountReady&&!!cloud&&!cloud.dirty()&&!storageBusy&&!busy&&!deletionFrozen&&navigator.onLine,freeze:(locked,state)=>{deletionFrozen=locked;deletionHardLock=locked&&state!=='waiting';document.querySelector('.app-shell').inert=deletionHardLock;window.cardfolioCloud?.setReadOnly?.(locked);document.body.classList.toggle('deletion-readonly',locked);if(deletionHardLock&&!dialog.open)dialog.showModal();center.render();storageControls();},onDeleted:id=>{if(identity!==id)return;accountReady=false;deletionFrozen=true;try{sessionStorage.removeItem('cardfolio-pending-v9:'+id);localStorage.removeItem('cardfolio-auto-storage-v9:'+id);localStorage.removeItem('cardfolio-auth-v9');}catch{}session=null;location.replace(location.origin+'/');},snapshot:()=>window.cardfolioCloud?.snapshot?.(),pending:()=>!!cloud?.dirty(),dialog});
 const message=t=>{$('accountMessage').textContent=t;};
 function render(next=mode){
   mode=next;
@@ -50,6 +51,7 @@ function render(next=mode){
 function switchMode(next){if(busy||recovery)return;form.reset();message('');render(next);}
 function open(){if(!dialog.open)dialog.showModal();render();if(storageManager)void refreshStorage();if(accountReady&&session&&!recovery){void center.refresh();void data.refresh();}}
 $('accountButton').onclick=open;
+$('deletionReview').onclick=()=>{open();$('accountDataSection').open=true;$('accountDataSection').scrollIntoView({block:'nearest'});};
 const storageText=t=>{$('storageMessage').textContent=t;};
 const storageSize=n=>n>=1048576?(n/1048576).toLocaleString('pt-BR',{maximumFractionDigits:2})+' MiB':n>=1024?(n/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' KiB':n+' B';
 // Cleanup is independent from save/sync. A stale or busy local revision cannot authorize it.
@@ -63,7 +65,7 @@ const autoIntro='Ativa neste dispositivo. Verificação a cada 60 segundos, com 
 function readAuto(){try{autoEnabled=localStorage.getItem(autoKey())==='1';}catch{autoEnabled=false;}$('storageAuto').checked=autoEnabled;autoText(autoEnabled?autoIntro:'Desativada. Ative somente após exportar um backup e atualizar todos os dispositivos.');}
 function setAuto(value){autoEnabled=value;$('storageAuto').checked=value;try{localStorage.setItem(autoKey(),value?'1':'0');}catch{/* preference for this session only */}}
 function countdown(){if(!dialog.open)return;const left=remainingEligibility(storagePlan,storagePlanAt);$('storageCountdown').textContent=left===null?(storagePlan&&storagePlan.unusedFiles>storagePlan.eligibleFiles?'Atualize para conferir':'—'):left===0?'Aguardando nova verificação':`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;}
-function storageControls(){ $('storageRefresh').disabled=storageBusy; $('storageClean').disabled=storageBusy||!storagePlan?.paths.length||!canClean(storagePlan.revision); }
+function storageControls(){ $('storageRefresh').disabled=storageBusy||deletionFrozen;$('storageAuto').disabled=deletionFrozen; $('storageClean').disabled=storageBusy||!storagePlan?.paths.length||!canClean(storagePlan.revision); }
 function storageRender(plan){storagePlan=plan;storagePlanAt=Date.now();$('storageBytes').textContent=storageSize(plan.bytes);$('storageFiles').textContent=plan.files;$('storageCards').textContent=storageSize(plan.cardsBytes);$('storageCovers').textContent=storageSize(plan.coversBytes);$('storageUnused').textContent=`${plan.unusedFiles} · ${storageSize(plan.unusedBytes)}`;$('storageEligible').textContent=plan.eligibleFiles;$('storageWaiting').textContent=Math.max(0,plan.unusedFiles-plan.eligibleFiles);countdown();}
 async function refreshStorage(){if(!storageManager||storageBusy||!eligibleSession())return;storageBusy=true;storagePlan=null;storageControls();storageText('Consultando armazenamento…');try{const plan=await storageManager.preview();if(!eligibleSession())return;storageRender(plan);storageText(!canClean(plan.revision)?'Limpeza indisponível: conclua a sincronização e recupere imagens indisponíveis antes de limpar.':plan.unusedFiles>plan.eligibleFiles?'Arquivos recentes aguardam 10 minutos.':'Verificação concluída.');}catch{storageText('Não foi possível verificar o armazenamento. Sua coleção continua independente.');}finally{storageBusy=false;storageControls();}}
 async function automaticTick(){
@@ -92,6 +94,7 @@ async function automaticTickUnlocked(){
 }
 window.addEventListener('storage',e=>{if(identity&&e.key===autoKey()){autoEnabled=e.newValue==='1';$('storageAuto').checked=autoEnabled;autoText(autoEnabled?autoIntro:'Desativada neste navegador.');}});
 $('storageAuto').onchange=()=>{
+ if(deletionFrozen){$('storageAuto').checked=autoEnabled;return;}
  if(!storageManager||!identity){$('storageAuto').checked=false;return;}
  const enable=$('storageAuto').checked;
  if(enable&&!window.confirm('Ativar exclusão automática definitiva de imagens sem referências, neste dispositivo? Exporte um backup portátil e feche ou atualize todas as abas antigas antes. Imagens recentes aguardam 10 minutos.')){$('storageAuto').checked=autoEnabled;return;}
@@ -105,10 +108,10 @@ $('storageClean').onclick=async()=>{
  storageBusy=true;storagePlan=null;storageControls();storageText('Verificando referências e limpando…');
  try{const r=await storageManager.clean(plan,()=>canClean(plan.revision));if(r.after&&eligibleSession())storageRender(r.after);storageText(r.failed?`Limpeza parcial ou não confirmada (${r.removed}/${r.requested}). Atualize para conferir. Sua coleção não foi alterada.`:`${r.removed} arquivo(s) removido(s). Sua coleção não foi alterada.`);}catch(e){storageText(e.message||'Limpeza não concluída. Sua coleção foi preservada.');}finally{storageBusy=false;storageControls();}
 };
-$('accountClose').onclick=$('accountGuest').onclick=()=>{if(!deletionFrozen&&!data.working())dialog.close();};
-dialog.addEventListener('cancel',e=>{if(deletionFrozen||data.working())e.preventDefault();});
-dialog.addEventListener('click',e=>{if(e.target===dialog&&(deletionFrozen||data.working())){e.preventDefault();e.stopImmediatePropagation();}},true);
-dialog.addEventListener('close',()=>{if(deletionFrozen&&session&&!dialog.open)dialog.showModal();});
+$('accountClose').onclick=$('accountGuest').onclick=()=>{if(!cannotCloseAccount())dialog.close();};
+dialog.addEventListener('cancel',e=>{if(cannotCloseAccount())e.preventDefault();});
+dialog.addEventListener('click',e=>{if(e.target===dialog&&cannotCloseAccount()){e.preventDefault();e.stopImmediatePropagation();}},true);
+dialog.addEventListener('close',()=>{if(deletionHardLock&&session&&!dialog.open)dialog.showModal();});
 $('accountLogin').onclick=()=>switchMode('login');$('accountRegister').onclick=()=>switchMode('register');$('accountReset').onclick=()=>switchMode('reset');
 dialog.addEventListener('close',()=>{fields.password.value='';fields.confirm.value='';});
 async function run(action){if(busy||!client)return;busy=true;render();try{await action();}catch{message('Não foi possível concluir. Confira os dados, a conexão e tente novamente.');}finally{busy=false;fields.password.value='';fields.confirm.value='';render();}}
@@ -139,7 +142,7 @@ form.addEventListener('submit',e=>{e.preventDefault();run(async()=>{
     const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;message('Login realizado.');
   }
 });});
-$('accountLogout').onclick=()=>run(async()=>{if(data.working())return;if(storageBusy){message('Conclua a operação de armazenamento antes de sair.');return;}if(cloud?.dirty()&&!await cloud.flush()){message('Salvamento pendente. Exporte um backup e tente novamente antes de sair.');return;}const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;session=null;recovery=false;mode='login';form.reset();location.reload();});
+$('accountLogout').onclick=()=>run(async()=>{if(data.working()||deletionHardLock)return;if(storageBusy){message('Conclua a operação de armazenamento antes de sair.');return;}if(cloud?.dirty()&&!await cloud.flush()){message('Salvamento pendente. Exporte um backup e tente novamente antes de sair.');return;}const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;session=null;recovery=false;mode='login';form.reset();location.reload();});
 render();message('Conectando ao serviço de contas…');
 try{
   const response=await fetch('/api/auth-config',{cache:'no-store'});if(!response.ok)throw Error();
@@ -156,10 +159,10 @@ try{
   for(const event of ["pointerup","pointercancel","lostpointercapture"])window.addEventListener(event,e=>pointers.delete(e.pointerId),true);
   window.addEventListener("blur",()=>pointers.clear());
   const sync=()=>{if(cloud&&session?.user?.id===identity&&!deletionFrozen&&!recovery&&navigator.onLine&&!document.hidden)return cloud.sync();};
-  $('cloudRetry').onclick=()=>run(async()=>{await cloud?.retry();await sync();});
+  $('cloudRetry').onclick=()=>run(async()=>{if(deletionFrozen)return;await cloud?.retry();await sync();});
   $('cloudSync').onclick=()=>void sync();
   $('cloudImagesMigrate').onclick=async()=>{
-    if(!cloud||!navigator.onLine||cloud.dirty()||document.querySelector('dialog[open]')){$('cloudImagesStatus').textContent='Feche os formulários e conclua os salvamentos antes de migrar.';return;}
+    if(deletionFrozen||!cloud||!navigator.onLine||cloud.dirty()||document.querySelector('dialog[open]')){$('cloudImagesStatus').textContent='Feche os formulários e conclua os salvamentos antes de migrar.';return;}
     if(!window.confirm('Migrar imagens incorporadas para o Storage privado? Exporte um backup e feche as abas antigas do Cardfolio antes de continuar.'))return;
     $('cloudImagesMigrate').disabled=true;
     try{if(!await cloud.migrate())$('cloudImagesStatus').textContent='Migração não concluída. Verifique a sincronização e tente novamente.';}catch{$('cloudImagesStatus').textContent='Migração não concluída. Imagens locais preservadas.';}finally{$('cloudImagesMigrate').disabled=false;}
@@ -186,7 +189,7 @@ try{
       try{
         if(id){const bridge=window.cardfolioCloud;
           storageManager=safeStorage(client,id);const images=imageCodec=imageStorage(client,id,({phase,total,done,failed,unavailable})=>{if(phase==='read'){$('cloudImageWarning').hidden=!unavailable;$('cloudImageWarning').textContent=unavailable?`${unavailable} referência(s) de imagem indisponíveis. Cartas preservadas. Sincronize novamente ou restaure a imagem de um backup.`:'';}else $('cloudImagesStatus').textContent=`Verificando imagens: ${done+failed}/${total} referências`;},true);
-          cloud=cloudLibrary(client,{...bridge,replace:l=>{if(session?.user?.id===id)bridge.replace(l,x=>session?.user?.id===id&&!deletionFrozen&&!recovery&&cloud.change(x));},confirm:t=>window.confirm(t),status:showStatus,idle:storageControls,imagesSaved:stats=>{if(stats)$('cloudImagesStatus').textContent=stats.inline?'Salvamento protegido: imagens locais mantidas no JSON.':stats.failed?`${stats.failed} referência(s) continuam no JSON; tente migrar novamente.`:stats.total?`${stats.done} referência(s) de imagem verificadas no Storage.`:'Nenhuma imagem incorporada nesta coleção.';},canReplace:()=>!document.querySelector('dialog[open]:not(#detailsDialog)')&&!pointers.size&&bridge.canReplace(),saved:()=>{$('cloudTime').textContent='Verificado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}},sessionStorage,mergeLibrary,images,storageManager.commit,()=>session?.user?.id===id);await cloud.start(id);$('cloudSync').hidden=false;$('cloudImagesMigrate').hidden=false;$('cloudImagesStatus').hidden=false;$('storagePanel').hidden=false;readAuto();accountReady=true;center.render();if(!recovery){void data.refresh();if(dialog.open)void center.refresh();}
+          cloud=cloudLibrary(client,{...bridge,replace:l=>{if(session?.user?.id===id)bridge.replace(l,x=>session?.user?.id===id&&!deletionFrozen&&!recovery&&cloud.change(x));},confirm:t=>window.confirm(t),status:showStatus,idle:storageControls,imagesSaved:stats=>{if(stats)$('cloudImagesStatus').textContent=stats.inline?'Salvamento protegido: imagens locais mantidas no JSON.':stats.failed?`${stats.failed} referência(s) continuam no JSON; tente migrar novamente.`:stats.total?`${stats.done} referência(s) de imagem verificadas no Storage.`:'Nenhuma imagem incorporada nesta coleção.';},canReplace:()=>!document.querySelector('dialog[open]:not(#detailsDialog)')&&!pointers.size&&bridge.canReplace(),saved:()=>{$('cloudTime').textContent='Verificado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}},sessionStorage,mergeLibrary,images,storageManager.commit,()=>session?.user?.id===id);await cloud.start(id);$('cloudSync').hidden=false;$('cloudImagesMigrate').hidden=false;$('cloudImagesStatus').hidden=false;$('storagePanel').hidden=false;readAuto();accountReady=true;center.render();if(!recovery){await data.refresh();if(dialog.open)void center.refresh();}
           try{channel=client.channel('cardfolio-library-'+id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'cardfolio_libraries',filter:'user_id=eq.'+id},()=>{if(identity===id)void sync();}).subscribe(status=>{if(status==='SUBSCRIBED'&&identity===id)void sync();});}catch{ /* periodic fallback remains active */ }}
         else $('cloudStatus').textContent='Coleção local · visitante';
         unlock();

@@ -19,3 +19,7 @@
 #profileRemove{color:#e8b3bc;border-color:#78525f;margin-top:0}
 
 .account-danger{margin-top:14px;padding:12px;border:1px solid #78525f;border-radius:10px;min-width:0}.account-danger h3{font-size:15px;color:#e8b3bc;margin:0 0 8px}.account-danger .danger-action{color:#f2b7bd;border-color:#78525f}.account-danger input:not([type=checkbox]){max-width:100%;min-width:0}#dataMessage{overflow-wrap:anywhere;color:#c8baff}
+
+/* Pending account removal: keep navigation and exports available, not writes. */
+#deletionReviewBanner:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 18px;background:#30283a;color:#f4d9b3;border-bottom:1px solid #806643;font-size:13px}
+body.deletion-readonly :is(#addCardButton,#addPagesButton,#renameBinderButton,#newBinderButton,#colorPicker,#customColor,#coverUpload,#clearCover,#fxRate,#importButton,#collectionPlan,#collectionApply,#collectionUndo,#editCardButton,#removeCardButton,#mypLookup,#mypManual,#mypClear,#mypResults,.shelf-delete,.pocket-slot:not(.is-filled),#cloudRetry,#cloudSync,#cloudImagesMigrate,#storageAuto,#storageClean){pointer-events:none;opacity:.45;cursor:not-allowed}

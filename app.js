@@ -50,9 +50,9 @@ function brl(c){return c.priceBrl!=null?c.priceBrl:c.myp?.min!=null?c.myp.min:c.
 const mypCredit='<a href="https://mypcards.com" target="_blank" rel="noopener noreferrer">Dados: MYP Cards</a>';
 function mypId(input){const value=String(input??'').trim();if(/^\d+$/.test(value))return mypClean({id:value})?.id??null;try{const u=new URL(value);if(u.protocol!=='https:'||!['mypcards.com','www.mypcards.com'].includes(u.hostname)||u.username||u.password||u.port)return null;const match=u.pathname.match(/^\/magic\/produto\/(\d+)(?:\/[^/]+)?\/?$/);return match?mypClean({id:match[1]})?.id??null:null;}catch{return null;}}
 function mypPanel(c){if(c.demo||c.game!=='Magic: The Gathering')return '';const m=c.myp;return `<section class="detail-field" style="margin:12px 0"><strong>Mercado brasileiro</strong><p>${m?`ID ${m.id} · ${m.min!=null?'Cotação API: '+esc(price(m.min)):'Vínculo salvo — cotação visual pelo widget'}`:'Nenhuma impressão vinculada.'}</p><small>O widget é apenas informativo. O valor do fichário usa preço manual, cotação API ou referência internacional, nessa ordem.</small><p>${mypCredit}</p>${m?`<div id="mypWidget"></div><p><a href="https://mypcards.com/magic/produto/${m.id}" target="_blank" rel="noopener noreferrer">Ver impressão no marketplace</a></p>`:''}<div style="display:flex;flex-wrap:wrap;gap:6px"><button class="button button-ghost" id="mypLookup">Consultar API</button><button class="button button-ghost" id="mypManual">${m?'Editar vínculo':'Vincular ID ou URL'}</button>${m?`<button class="button button-ghost" id="mypClear">Desvincular</button><button class="button button-ghost" id="mypShowWidget">Recarregar widget</button>`:''}</div><p><a href="https://mypcards.com" target="_blank" rel="noopener noreferrer">Pesquisar no MYP Cards</a></p><div id="mypResults" aria-live="polite"></div></section>`;}
-function mypManual(){const c=activeBinder().slots[activeDetailSlot];if(!c)return;const input=prompt('Cole o ID ou a URL HTTPS do produto Magic no MYP Cards.',c.myp?String(c.myp.id):'');if(input===null)return;const id=mypId(input);if(!id){alert('ID ou URL de produto Magic inválido.');return;}if(!confirm(`Confirme no marketplace se o ID ${id} corresponde a ${c.name} — ${c.setName} — nº ${c.collectorNumber}. O vínculo é manual e não altera o preço. Continuar?`))return;const old=c.myp;c.myp=old?.id===id?old:mypClean({id,min:null,avg:null,checkedAt:''});if(!persist()){c.myp=old;return;}render();renderDetails();}
+function mypManual(){if(denyWrite())return;const c=activeBinder().slots[activeDetailSlot];if(!c)return;const input=prompt('Cole o ID ou a URL HTTPS do produto Magic no MYP Cards.',c.myp?String(c.myp.id):'');if(input===null)return;const id=mypId(input);if(!id){alert('ID ou URL de produto Magic inválido.');return;}if(!confirm(`Confirme no marketplace se o ID ${id} corresponde a ${c.name} — ${c.setName} — nº ${c.collectorNumber}. O vínculo é manual e não altera o preço. Continuar?`))return;const old=c.myp;c.myp=old?.id===id?old:mypClean({id,min:null,avg:null,checkedAt:''});if(!persist()){c.myp=old;return;}render();renderDetails();}
 let mypBusy=false;
-async function mypLookup(){if(mypBusy)return;const c=activeBinder().slots[activeDetailSlot], out=$('mypResults');if(!c||!out)return;mypBusy=true;out.textContent='Consultando…';try{const r=await fetch('/api/mypcards?q='+encodeURIComponent(c.name),{signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Consulta indisponível');if(!Array.isArray(d.cards))throw Error('Resposta inválida');if(activeBinder().slots[activeDetailSlot]!==c||!$('detailsDialog').open)return;out.textContent='Confirme a impressão correta (edição e número).';for(const item of d.cards){const m=mypClean({id:item.internal_code,min:item.min_price,avg:item.avg_price,checkedAt:d.checkedAt});if(!m)continue;const b=document.createElement('button');b.className='button button-ghost';b.style.display='block';b.textContent=[item.name_en||item.name_pt,item.edition_en||item.edition_pt,item.edition_code,item.card_code,price(m.min)].filter(Boolean).join(' · ');b.onclick=()=>{if(activeBinder().slots[activeDetailSlot]!==c)return;if(!window.confirm('Vincular esta impressão? A cotação não distingue conservação, idioma ou foil.'))return;const old=c.myp;c.myp=m;if(!persist()){c.myp=old;return;}render();renderDetails();};out.appendChild(b);if(Array.isArray(item.prices)){const details=document.createElement('small');details.style.display='block';details.textContent=item.prices.map(p=>[p.language,p.printing,price(mypNumber(p.min_price))].filter(Boolean).join(' · ')).join(' | ');out.appendChild(details);}}if(!d.cards.length)out.textContent='Nenhuma carta encontrada.';}catch(e){out.textContent='Consulta automática indisponível. O widget e o vínculo manual continuam disponíveis. '+(e.message.includes('HTTP')?e.message:'Tente novamente mais tarde.');}finally{mypBusy=false;}}
+async function mypLookup(){if(denyWrite()||mypBusy)return;const c=activeBinder().slots[activeDetailSlot], out=$('mypResults');if(!c||!out)return;mypBusy=true;out.textContent='Consultando…';try{const r=await fetch('/api/mypcards?q='+encodeURIComponent(c.name),{signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Consulta indisponível');if(!Array.isArray(d.cards))throw Error('Resposta inválida');if(activeBinder().slots[activeDetailSlot]!==c||!$('detailsDialog').open)return;out.textContent='Confirme a impressão correta (edição e número).';for(const item of d.cards){const m=mypClean({id:item.internal_code,min:item.min_price,avg:item.avg_price,checkedAt:d.checkedAt});if(!m)continue;const b=document.createElement('button');b.className='button button-ghost';b.style.display='block';b.textContent=[item.name_en||item.name_pt,item.edition_en||item.edition_pt,item.edition_code,item.card_code,price(m.min)].filter(Boolean).join(' · ');b.onclick=()=>{if(denyWrite()||activeBinder().slots[activeDetailSlot]!==c)return;if(!window.confirm('Vincular esta impressão? A cotação não distingue conservação, idioma ou foil.'))return;const old=c.myp;c.myp=m;if(!persist()){c.myp=old;return;}render();renderDetails();};out.appendChild(b);if(Array.isArray(item.prices)){const details=document.createElement('small');details.style.display='block';details.textContent=item.prices.map(p=>[p.language,p.printing,price(mypNumber(p.min_price))].filter(Boolean).join(' · ')).join(' | ');out.appendChild(details);}}if(!d.cards.length)out.textContent='Nenhuma carta encontrada.';}catch(e){out.textContent='Consulta automática indisponível. O widget e o vínculo manual continuam disponíveis. '+(e.message.includes('HTTP')?e.message:'Tente novamente mais tarde.');}finally{mypBusy=false;}}
 const MYP_WIDGET_ORIGIN = 'https://cardfolio-myp-widget.vercel.app';
 // The isolated widget may report only its layout height; never accept navigation or data commands.
 window.addEventListener('message',event=>{
@@ -108,6 +108,8 @@ function cleanLibrary(raw) {
 function loadState() { try { const saved=localStorage.getItem(STORAGE_KEY); return saved?cleanLibrary(JSON.parse(saved)):starterState(); } catch(e) { console.warn('Backup local indisponível:',e); return starterState(); } }
 let state=loadState();
 let cloudWriter=null;
+let accountReadOnly=false;
+function denyWrite(){if(!accountReadOnly)return false;toast('Coleção somente para leitura. Cancele a solicitação de exclusão para editar.','error');return true;}
 let spreadIndex=0;
 let animating=false;
 let targetSlot=null;
@@ -121,7 +123,7 @@ let lastSearchTime=0;
 let searchAbort=null;
 const $=id=>document.getElementById(id);
 function activeBinder() { return state.binders.find(b=>b.id===state.activeBinderId)||state.binders[0]; }
-function persist(){ if(cloudWriter)return cloudWriter(JSON.parse(JSON.stringify(state))); try {localStorage.setItem(STORAGE_KEY,JSON.stringify(state));return true;} catch(e){ toast('Armazenamento cheio. Exporte um backup JSON.','error');return false;} }
+function persist(){ if(accountReadOnly)return false; if(cloudWriter)return cloudWriter(JSON.parse(JSON.stringify(state))); try {localStorage.setItem(STORAGE_KEY,JSON.stringify(state));return true;} catch(e){ toast('Armazenamento cheio. Exporte um backup JSON.','error');return false;} }
 function toast(message,type='success') { const n=document.createElement('div'); n.className=`toast ${type==='error'?'error':''}`; n.innerHTML=`${svg(type==='error'?'x':'check')}<span>${esc(message)}</span>`; $('toastStack').appendChild(n); setTimeout(()=>n.remove(),3500); }
 function hex(v){return /^#[0-9a-f]{6}$/i.test(v||'')?v:'';}
 function coverImage(v){return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v||'')&&v.length<500000?v:'';}
@@ -159,14 +161,14 @@ function render(){
   $('pageDots').innerHTML=Array.from({length:b.slots.length/PER_SPREAD},(_,i)=>`<button class="page-dot ${i===spreadIndex?'active':''}" data-jump="${i}" aria-label="Ver páginas ${i*2+1} e ${i*2+2}" title="Páginas ${i*2+1}–${i*2+2}"></button>`).join('');
   renderPages();renderShelf();renderPicker('colorPicker',b.customColor?'':b.color);$('customColor').value=b.customColor||COLORS[b.color].cover;$('fxRate').value=fx||'';
 }
-function deleteBinder(id){if(animating)return;const b=state.binders.find(x=>x.id===id);if(!b)return;if(!window.confirm(`Excluir "${b.name}" e suas ${countCards(b)} cartas? Exporte um backup antes se necessário.`))return;state.binders=state.binders.filter(x=>x.id!==id);if(!state.binders.length)state.binders.push({id:uid(),name:'Minha coleção',color:'violet',slots:blankSlots()});if(state.activeBinderId===id){state.activeBinderId=state.binders[0].id;spreadIndex=0;}persist();closeModal('binderDialog');render();toast('Fichário excluído.');}
-function chooseBinder(id){if(animating) return;if(!state.binders.some(b=>b.id===id))return;state.activeBinderId=id;spreadIndex=0;persist();hidePreview();render();}
+function deleteBinder(id){if(denyWrite()||animating)return;const b=state.binders.find(x=>x.id===id);if(!b)return;if(!window.confirm(`Excluir "${b.name}" e suas ${countCards(b)} cartas? Exporte um backup antes se necessário.`))return;state.binders=state.binders.filter(x=>x.id!==id);if(!state.binders.length)state.binders.push({id:uid(),name:'Minha coleção',color:'violet',slots:blankSlots()});if(state.activeBinderId===id){state.activeBinderId=state.binders[0].id;spreadIndex=0;}persist();closeModal('binderDialog');render();toast('Fichário excluído.');}
+function chooseBinder(id){if(animating) return;if(!state.binders.some(b=>b.id===id))return;state.activeBinderId=id;spreadIndex=0;if(!accountReadOnly)persist();hidePreview();render();}
 function turn(delta){if(!animating)physicalTurn(delta);}
-function addPages(){if(animating)return;activeBinder().slots.push(...blankSlots(18));persist();render();toast('Duas páginas adicionadas ao fichário.');}
+function addPages(){if(denyWrite()||animating)return;activeBinder().slots.push(...blankSlots(18));persist();render();toast('Duas páginas adicionadas ao fichário.');}
 function showModal(id){hidePreview();$(id).showModal();}
 function closeModal(id){const d=$(id);if(d.open)d.close();}
 function chooseSlot(index){const b=activeBinder();if(animating || index<0||index>=b.slots.length)return;if(b.slots[index]){activeDetailSlot=index;detailBack=false;renderDetails();showModal('detailsDialog');}else openAdd(index);}
-function openAdd(slot=null){targetSlot=slot;switchTab('search');$('searchInput').value='';searchResults=[];$('searchResults').innerHTML=emptySearch('Encontre a edição certa','Digite pelo menos 3 caracteres. Você poderá escolher a coleção e a impressão exatas.');$('manualForm').reset();resetArt('manual');$('addTargetHint').textContent=slot===null?'A carta será colocada no próximo espaço livre.':`Adicionar no espaço ${String(slot+1).padStart(3,'0')}.`;showModal('addDialog');setTimeout(()=>$('searchInput').focus(),40);}
+function openAdd(slot=null){if(denyWrite())return;targetSlot=slot;switchTab('search');$('searchInput').value='';searchResults=[];$('searchResults').innerHTML=emptySearch('Encontre a edição certa','Digite pelo menos 3 caracteres. Você poderá escolher a coleção e a impressão exatas.');$('manualForm').reset();resetArt('manual');$('addTargetHint').textContent=slot===null?'A carta será colocada no próximo espaço livre.':`Adicionar no espaço ${String(slot+1).padStart(3,'0')}.`;showModal('addDialog');setTimeout(()=>$('searchInput').focus(),40);}
 function switchTab(tab){const search=tab==='search';$('searchTab').classList.toggle('active',search);$('manualTab').classList.toggle('active',!search);$('searchTab').setAttribute('aria-selected',String(search));$('manualTab').setAttribute('aria-selected',String(!search));$('searchPanel').classList.toggle('is-hidden',!search);$('manualForm').classList.toggle('is-hidden',search);}
 function emptySearch(title,desc){return `<div class="search-empty">${svg('sparkles')}<strong>${esc(title)}</strong><p>${esc(desc)}</p></div>`;}
 function normalizeScryfall(card){
@@ -229,6 +231,7 @@ function slotToFill(){
   return first;
 }
 function addCard(card){
+  if(denyWrite())return;
   const b=activeBinder(),slot=slotToFill();
   const previous=b.slots[slot];b.slots[slot]=card;if(!persist()){b.slots[slot]=previous;return;}spreadIndex=Math.floor(slot/18);closeModal('addDialog');render();toast(`${card.name} adicionada ao fichário.`);
 }
@@ -248,8 +251,9 @@ function renderDetails(){
   $('detailsContent').innerHTML=`<div class="details-layout"><div class="details-art">${img?`<img src="${esc(img)}" alt="${esc(card.name)}">`:''}<div class="card-fallback ${img?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6552a0')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Prévia ilustrativa':card.game)}</span></div></div><div class="details-data"><div class="details-data-top"><div><div class="modal-eyebrow">FICHA DA CARTA</div><h2 id="detailsDialogTitle">${esc(card.name)}</h2><p class="details-sub">${esc(card.setName||'Sem coleção')}</p></div><button class="close-button" data-close="detailsDialog" aria-label="Fechar">${svg('x')}</button></div><div class="detail-price"><small>${card.priceBrl!=null?'PREÇO INFORMADO · BRL':card.myp?.min!=null?'MYP CARDS · BRL':'REFERÊNCIA CONVERTIDA · BRL'}</small><strong>${esc(card.demo?'Demonstração':price(brl(card)))}</strong></div>${acquisitionPanel(card)}${mypPanel(card)}<div class="detail-grid">${fields.map(([label,value])=>`<div class="detail-field"><small>${esc(label)}</small><strong${label==='Espaço no fichário'?' id="detailSlotNumber"':''}>${esc(value||'Não informado')}</strong></div>`).join('')}</div><div class="detail-actions"><button class="button button-primary" id="editCardButton">${svg('pencil')} Editar</button>${card.imageBack?`<button class="button button-ghost" id="flipCardFace">${svg('refresh-cw')} Virar</button>`:''}<button class="button button-danger" id="removeCardButton">${svg('trash')} Remover</button></div><div class="details-source">${source}</div></div></div>`;
   if(card.myp&&!card.demo&&card.game==='Magic: The Gathering')mypWidget(card);
 }
-function startEdit(){const c=activeBinder().slots[activeDetailSlot];if(!c)return;const f=$('editForm');for(const name of ['name','setName','collectorNumber','rarity','priceBrl','acquisitionBrl','condition','language','imageLarge']){const node=f.elements.namedItem(name);if(node)node.value=(name==='condition'?({'Lightly Played (LP)':'Slightly Played (SP)','Damaged':'Damaged (DMG)'}[c[name]]||c[name]):c[name])??'';}f.elements.namedItem('foil').checked=!!c.foil;resetArt('edit',c);f.elements.namedItem('imageLarge').value='';closeModal('detailsDialog');showModal('editDialog');}
+function startEdit(){if(denyWrite())return;const c=activeBinder().slots[activeDetailSlot];if(!c)return;const f=$('editForm');for(const name of ['name','setName','collectorNumber','rarity','priceBrl','acquisitionBrl','condition','language','imageLarge']){const node=f.elements.namedItem(name);if(node)node.value=(name==='condition'?({'Lightly Played (LP)':'Slightly Played (SP)','Damaged':'Damaged (DMG)'}[c[name]]||c[name]):c[name])??'';}f.elements.namedItem('foil').checked=!!c.foil;resetArt('edit',c);f.elements.namedItem('imageLarge').value='';closeModal('detailsDialog');showModal('editDialog');}
 function openBinder(mode){
+  if(denyWrite())return;
   binderMode=mode;const b=activeBinder();pendingBinderColor=mode==='edit'?b.color:'violet';
   $('binderDialogTitle').textContent=mode==='edit'?'Editar fichário':'Novo fichário';
   $('binderFormSubmit').textContent=mode==='edit'?'Salvar fichário':'Criar fichário';
@@ -264,7 +268,7 @@ function exportBackup(){
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`cardfolio-${partial?'recuperacao':'backup'}-${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast(partial?'Arquivo de recuperação exportado (imagens pendentes).':'Backup JSON exportado.');
 }
 async function importBackup(file){
-  if(!file)return;
+  if(!file||denyWrite())return;
   try{
     if(file.size>10*1024*1024)throw Error('O arquivo excede 10 MB.');
     const text=await file.text();
@@ -272,7 +276,7 @@ async function importBackup(file){
     if(raw.binders?.some(b=>[b.coverImage,...(Array.isArray(b.slots)?b.slots.flatMap(c=>c?[c.imageSmall,c.imageLarge,c.imageBack,c.originalArt?.small,c.originalArt?.large]:[]):[])].some(v=>typeof v==='string'&&v.startsWith('cf-image:v1:'))))throw Error('Este arquivo contém referências privadas, não um backup portátil. Exporte pelo Cardfolio.');
     const restored=cleanLibrary(raw);
     if(!window.confirm(`Importar ${restored.binders.length} fichário(s)? Isso substituirá a coleção atualmente aberta. Exporte um backup primeiro, se necessário.`))return;
-    state=restored;spreadIndex=0;persist();render();toast('Coleção importada com sucesso.');
+    if(denyWrite())return;state=restored;spreadIndex=0;persist();render();toast('Coleção importada com sucesso.');
   }catch(err){toast(`Não foi possível importar: ${err.message}`,'error');}finally{$('importFileInput').value='';}
 }
 
@@ -321,10 +325,10 @@ function collectionRender(){
  $('collectionSortBinder').textContent=b.name;collectionPreview=null;$('collectionPreview').textContent='Gere uma prévia antes de aplicar.';$('collectionApply').disabled=true;
  $('collectionUndo').disabled=!collectionUndo||collectionUndo.b!==b||!collectionUndo.after.every((c,i)=>b.slots[i]===c)||b.slots.length!==collectionUndo.after.length;
 }
-function collectionPlan(){const b=activeBinder(),before=b.slots.slice(),after=collectionOrder(before,$('collectionSortKey').value,$('collectionDirection').value==='desc');collectionPreview={b,before,after};$('collectionPreview').innerHTML=`<p>${after.filter((c,i)=>c!==before[i]&&c).length} cartas mudarão de espaço. Espaços vazios ficarão no final.</p>`+after.map((c,i)=>c?`<div>${i+1}. ${esc(c.name)} · antes: ${before.indexOf(c)+1}</div>`:'').filter(Boolean).slice(0,100).join('');$('collectionApply').disabled=false;}
-function collectionApply(){const p=collectionPreview;if(animating||!p||p.b!==activeBinder()||p.b.slots.length!==p.before.length||!p.before.every((c,i)=>p.b.slots[i]===c))return false;if(!window.confirm('Aplicar a organização neste fichário?'))return false;p.b.slots=p.after.slice();if(!persist()){p.b.slots=p.before.slice();return false;}collectionUndo=p;render();collectionRender();toast('Fichário organizado.');return true;}
-function collectionRestore(){const p=collectionUndo;if(animating||!p||p.b!==activeBinder()||p.b.slots.length!==p.after.length||!p.after.every((c,i)=>p.b.slots[i]===c))return false;p.b.slots=p.before.slice();if(!persist()){p.b.slots=p.after.slice();return false;}collectionUndo=null;render();collectionRender();toast('Organização desfeita.');return true;}
-function collectionJump(j){const h=collectionHits[j];if(animating||!h||!state.binders.includes(h.b)||h.b.slots[h.i]!==h.c)return false;const old=state.activeBinderId,oldSpread=spreadIndex;state.activeBinderId=h.b.id;spreadIndex=Math.floor(h.i/PER_SPREAD);if(!persist()){state.activeBinderId=old;spreadIndex=oldSpread;return false;}closeModal('collectionDialog');render();return true;}
+function collectionPlan(){if(denyWrite())return;const b=activeBinder(),before=b.slots.slice(),after=collectionOrder(before,$('collectionSortKey').value,$('collectionDirection').value==='desc');collectionPreview={b,before,after};$('collectionPreview').innerHTML=`<p>${after.filter((c,i)=>c!==before[i]&&c).length} cartas mudarão de espaço. Espaços vazios ficarão no final.</p>`+after.map((c,i)=>c?`<div>${i+1}. ${esc(c.name)} · antes: ${before.indexOf(c)+1}</div>`:'').filter(Boolean).slice(0,100).join('');$('collectionApply').disabled=false;}
+function collectionApply(){if(denyWrite())return false;const p=collectionPreview;if(animating||!p||p.b!==activeBinder()||p.b.slots.length!==p.before.length||!p.before.every((c,i)=>p.b.slots[i]===c))return false;if(!window.confirm('Aplicar a organização neste fichário?'))return false;p.b.slots=p.after.slice();if(!persist()){p.b.slots=p.before.slice();return false;}collectionUndo=p;render();collectionRender();toast('Fichário organizado.');return true;}
+function collectionRestore(){if(denyWrite())return false;const p=collectionUndo;if(animating||!p||p.b!==activeBinder()||p.b.slots.length!==p.after.length||!p.after.every((c,i)=>p.b.slots[i]===c))return false;p.b.slots=p.before.slice();if(!persist()){p.b.slots=p.after.slice();return false;}collectionUndo=null;render();collectionRender();toast('Organização desfeita.');return true;}
+function collectionJump(j){const h=collectionHits[j];if(animating||!h||!state.binders.includes(h.b)||h.b.slots[h.i]!==h.c)return false;const old=state.activeBinderId,oldSpread=spreadIndex;state.activeBinderId=h.b.id;spreadIndex=Math.floor(h.i/PER_SPREAD);if(!accountReadOnly&&!persist()){state.activeBinderId=old;spreadIndex=oldSpread;return false;}closeModal('collectionDialog');render();return true;}
 function setupCollection(){
  $('collectionButton').addEventListener('click',()=>{if(animating)return;collectionRender();showModal('collectionDialog');});
  for(const id of ['collectionScope','collectionQuery'])$(id).addEventListener(id==='collectionQuery'?'input':'change',collectionRender);
@@ -335,10 +339,10 @@ function setupCollection(){
 
 function setupEvents(){
  setupCollection();
- $('customColor').addEventListener('change',e=>{activeBinder().customColor=hex(e.target.value);persist();render();});
- $('fxRate').addEventListener('change',e=>{fx=Math.max(0,Number(e.target.value)||0);localStorage.setItem('cardfolio-fx',String(fx));render();});
- $('clearCover').addEventListener('click',()=>{activeBinder().coverImage='';persist();render();});
- $('coverUpload').addEventListener('change',e=>{const file=e.target.files?.[0],b=activeBinder();if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10000000){toast('Use JPG, PNG ou WebP de até 10 MB.','error');return;}const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{if(img.width*img.height>40000000){toast('Imagem excede 40 megapixels.','error');return;}const canvas=document.createElement('canvas'),scale=Math.min(1,900/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);const data=coverImage(canvas.toDataURL('image/jpeg',.75));if(!data){toast('Imagem muito grande.','error');return;}b.coverImage=data;persist();render();};img.onerror=()=>toast('Imagem inválida.','error');img.src=reader.result;};reader.readAsDataURL(file);e.target.value='';});
+ $('customColor').addEventListener('change',e=>{if(denyWrite())return;activeBinder().customColor=hex(e.target.value);persist();render();});
+ $('fxRate').addEventListener('change',e=>{if(denyWrite()){e.target.value=fx||'';return;}fx=Math.max(0,Number(e.target.value)||0);localStorage.setItem('cardfolio-fx',String(fx));render();});
+ $('clearCover').addEventListener('click',()=>{if(denyWrite())return;activeBinder().coverImage='';persist();render();});
+ $('coverUpload').addEventListener('change',e=>{if(denyWrite())return;const file=e.target.files?.[0],b=activeBinder();if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10000000){toast('Use JPG, PNG ou WebP de até 10 MB.','error');return;}const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{if(img.width*img.height>40000000){toast('Imagem excede 40 megapixels.','error');return;}const canvas=document.createElement('canvas'),scale=Math.min(1,900/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);const data=coverImage(canvas.toDataURL('image/jpeg',.75));if(!data){toast('Imagem muito grande.','error');return;}if(denyWrite())return;b.coverImage=data;persist();render();};img.onerror=()=>toast('Imagem inválida.','error');img.src=reader.result;};reader.readAsDataURL(file);e.target.value='';});
  if(typeof fetch==='function'&&!fx)fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=BRL').then(r=>r.json()).then(d=>{if(d.rates?.BRL>0&&!fx){fx=d.rates.BRL;localStorage.setItem('cardfolio-fx',String(fx));render();}}).catch(()=>{});
 
   $('newBinderButton').addEventListener('click',()=>openBinder('create'));
@@ -348,14 +352,14 @@ function setupEvents(){
 
 
   $('exportButton').addEventListener('click',exportBackup);
-  $('importButton').addEventListener('click',()=>$('importFileInput').click());
+  $('importButton').addEventListener('click',()=>{if(!denyWrite())$('importFileInput').click();});
   $('importFileInput').addEventListener('change',e=>importBackup(e.target.files?.[0]));
   document.addEventListener('click',e=>{const close=e.target.closest('[data-close]');if(close)closeModal(close.dataset.close);});
   $('binderList').addEventListener('click',e=>{const del=e.target.closest('[data-delete-binder]');if(del){deleteBinder(del.dataset.deleteBinder);return;}const node=e.target.closest('[data-binder]');if(node)chooseBinder(node.dataset.binder);});
-  $('colorPicker').addEventListener('click',e=>{const node=e.target.closest('[data-set-color]');if(!node)return;activeBinder().color=node.dataset.setColor;activeBinder().customColor='';persist();render();});
+  $('colorPicker').addEventListener('click',e=>{if(denyWrite())return;const node=e.target.closest('[data-set-color]');if(!node)return;activeBinder().color=node.dataset.setColor;activeBinder().customColor='';persist();render();});
   $('binderModalColors').addEventListener('click',e=>{const node=e.target.closest('[data-modal-color]');if(!node)return;pendingBinderColor=node.dataset.modalColor;renderPicker('binderModalColors',pendingBinderColor,'modal-color');});
   $('binderForm').addEventListener('submit',e=>{
-    e.preventDefault();const name=String(new FormData(e.target).get('binderName')||'').trim();if(!name){toast('Informe o nome do fichário.','error');return;}
+    e.preventDefault();if(denyWrite())return;const name=String(new FormData(e.target).get('binderName')||'').trim();if(!name){toast('Informe o nome do fichário.','error');return;}
     if(binderMode==='edit'){activeBinder().name=name;if(activeBinder().color!==pendingBinderColor)activeBinder().customColor='';activeBinder().color=pendingBinderColor;}
     else {if(state.binders.length>=50){toast('Limite de 50 fichários atingido.','error');return;}const b={id:uid(),name,color:pendingBinderColor,slots:blankSlots()};state.binders.push(b);state.activeBinderId=b.id;spreadIndex=0;}
     persist();closeModal('binderDialog');render();toast(binderMode==='edit'?'Fichário atualizado.':'Novo fichário criado.');
@@ -366,7 +370,7 @@ function setupEvents(){
   $('bookPerspective').addEventListener('pointerover',e=>{const slot=e.target.closest('.pocket-slot.is-filled');if(!slot||slot.contains(e.relatedTarget))return;const c=activeBinder().slots[Number(slot.dataset.slot)];if(c)showPreview(c,e.clientX,e.clientY);});
   $('bookPerspective').addEventListener('pointermove',e=>{if($('hoverPreview').classList.contains('visible'))movePreview(e.clientX,e.clientY);});
   $('bookPerspective').addEventListener('pointerout',e=>{const slot=e.target.closest('.pocket-slot.is-filled');if(slot && !slot.contains(e.relatedTarget))hidePreview();});
-  $('bookPerspective').addEventListener('dragstart',e=>{const node=e.target.closest('.pocket-slot.is-filled');if(!node||animating)return;e.dataTransfer.setData('text/plain',node.dataset.slot);e.dataTransfer.effectAllowed='move';hidePreview();});
+  $('bookPerspective').addEventListener('dragstart',e=>{const node=e.target.closest('.pocket-slot.is-filled');if(accountReadOnly){e.preventDefault();return;}if(!node||animating)return;e.dataTransfer.setData('text/plain',node.dataset.slot);e.dataTransfer.effectAllowed='move';hidePreview();});
   $('bookPerspective').addEventListener('dragover',e=>{const node=e.target.closest('.pocket-slot');if(!node)return;e.preventDefault();e.dataTransfer.dropEffect='move';node.classList.add('drag-over');});
   $('bookPerspective').addEventListener('dragleave',e=>{const node=e.target.closest('.pocket-slot');if(node && !node.contains(e.relatedTarget))node.classList.remove('drag-over');});
   $('bookPerspective').addEventListener('drop',e=>{
@@ -394,16 +398,17 @@ function setupEvents(){
     if(e.target.closest('#mypLookup'))mypLookup();
     if(e.target.closest('#mypManual'))mypManual();
     if(e.target.closest('#mypShowWidget'))mypWidget(activeBinder().slots[activeDetailSlot]);
-    if(e.target.closest('#mypClear')){const c=activeBinder().slots[activeDetailSlot],old=c.myp;c.myp=null;if(!persist())c.myp=old;render();renderDetails();}
+    if(e.target.closest('#mypClear')){if(denyWrite())return;const c=activeBinder().slots[activeDetailSlot],old=c.myp;c.myp=null;if(!persist())c.myp=old;render();renderDetails();}
     if(e.target.closest('#editCardButton'))startEdit();
     if(e.target.closest('#flipCardFace')){detailBack=!detailBack;renderDetails();}
     if(e.target.closest('#removeCardButton')){
+      if(denyWrite())return;
       const c=activeBinder().slots[activeDetailSlot];if(!c||!window.confirm(`Remover "${c.name}" deste espaço?`))return;
       activeBinder().slots[activeDetailSlot]=null;persist();closeModal('detailsDialog');render();toast('Carta removida.');
     }
   });
   $('editForm').addEventListener('submit',e=>{
-    e.preventDefault();const c=activeBinder().slots[activeDetailSlot];if(!c)return;const data=new FormData(e.target),next=Object.fromEntries(data.entries());
+    e.preventDefault();if(denyWrite())return;const c=activeBinder().slots[activeDetailSlot];if(!c)return;const data=new FormData(e.target),next=Object.fromEntries(data.entries());
     if(next.imageLarge && !safeUrl(next.imageLarge)){toast('Use uma URL de imagem com HTTPS.','error');return;}
     const previous={...c};if(['name','setName','collectorNumber'].some(k=>String(next[k]||'').trim()!==c[k])){c.myp=null;c.setCode='';}for(const field of ['name','setName','collectorNumber','condition','language'])c[field]=String(next[field]||'').trim();
     c.priceBrl=next.priceBrl!==''&&next.priceBrl!==undefined?Number(next.priceBrl):null;
@@ -424,6 +429,7 @@ iconize();render();setupEvents();
 
 // A single transaction for both HTML and WebGL drag-and-drop.
 function moveCard(from,to){
+  if(denyWrite())return false;
   const b=activeBinder(), slots=b.slots;
   if(animating || !Number.isInteger(from) || !Number.isInteger(to) || from<0 || to<0 || from>=slots.length || to>=slots.length || from===to || !slots[from]) return false;
   const source=slots[from], destination=slots[to] || null;
@@ -436,7 +442,7 @@ function moveCard(from,to){
   return true;
 }
 let physicalTurn = d=>{if(spreadIndex+d>=0&&spreadIndex+d<activeBinder().slots.length/PER_SPREAD){spreadIndex+=d;render();}};
-window.cardfolioCloud={snapshot:()=>JSON.parse(JSON.stringify(state)),summary:()=>{const s=collectionStats(state.binders);return {binders:s.binders,cards:s.cards,occupied:s.occupied,capacity:s.capacity};},guest:()=>loadState(),clean:cleanLibrary,empty:()=>({version:1,activeBinderId:'binder-main',binders:[{id:'binder-main',name:'Minha coleção',color:'violet',slots:blankSlots()}]}),canReplace:()=>!animating&&!mypBusy,replace:(library,writer)=>{
+window.cardfolioCloud={setReadOnly:locked=>{accountReadOnly=!!locked;if(locked){for(const id of ['addDialog','editDialog','binderDialog'])closeModal(id);}},snapshot:()=>JSON.parse(JSON.stringify(state)),summary:()=>{const s=collectionStats(state.binders);return {binders:s.binders,cards:s.cards,occupied:s.occupied,capacity:s.capacity};},guest:()=>loadState(),clean:cleanLibrary,empty:()=>({version:1,activeBinderId:'binder-main',binders:[{id:'binder-main',name:'Minha coleção',color:'violet',slots:blankSlots()}]}),canReplace:()=>!animating&&!mypBusy,replace:(library,writer)=>{
   const viewing=$('detailsDialog').open, oldBinder=activeBinder(), oldCard=viewing?oldBinder.slots[activeDetailSlot]:null;
   const remote=!!cloudWriter;state=cleanLibrary(library);cloudWriter=writer;
   if(remote&&state.binders.some(b=>b.id===oldBinder.id))state.activeBinderId=oldBinder.id;
