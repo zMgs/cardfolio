@@ -26,3 +26,13 @@ body.deletion-readonly :is(#addCardButton,#addPagesButton,#renameBinderButton,#n
 
 /* V9.1 — account identity visible without opening the modal. */
 .topbar-right #accountButton{display:flex;align-items:center;gap:8px;overflow:visible;text-align:left;padding:6px 10px;min-height:42px}.header-avatar{width:32px;height:32px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#40335e;color:#d4c7ff;font-size:13px;font-weight:800}.header-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}.header-avatar [hidden],.header-account-text [hidden]{display:none!important}.header-account-text{display:grid;min-width:0;gap:1px}.header-account-text #headerAccountName{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.header-account-text small{font-size:10px;font-weight:500;color:#aab0c4}@media(max-width:720px){.topbar-right #accountButton{padding:5px;border-radius:50%;min-height:40px}.header-account-text{display:none}.header-avatar{width:30px;height:30px}}
+
+/* V9.1.1 — equal-size primary header actions, keeping the mobile avatar. */
+.topbar-right{display:grid;grid-template-columns:repeat(3,minmax(0,156px));gap:10px;flex:0 1 488px;min-width:0}
+.topbar-right #accountButton,.topbar-right #collectionButton,.topbar-right #addCardButton{width:100%;min-width:0;max-width:100%;height:46px;min-height:46px;padding:6px 10px;border-radius:10px;justify-content:center;font-size:12px}
+.topbar-right #accountButton{overflow:hidden;text-align:left}
+.header-account-text #headerAccountName{max-width:100%}
+.advanced-panel :is(#cloudSync,#cloudImagesMigrate){transition:background .17s,border-color .17s,color .17s;min-height:36px}
+.advanced-panel :is(#cloudSync,#cloudImagesMigrate):hover:not(:disabled),.advanced-panel :is(#cloudSync,#cloudImagesMigrate):focus-visible:not(:disabled){background:#362e54;border-color:#a991ff;color:#eee9ff}
+.advanced-panel :is(#cloudSync,#cloudImagesMigrate):focus-visible{outline:2px solid #a991ff;outline-offset:2px}
+@media(max-width:720px){.topbar-right{width:100%;flex:1 0 100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.topbar-right #accountButton,.topbar-right #collectionButton,.topbar-right #addCardButton{height:44px;min-height:44px;padding:5px 6px;font-size:11px;white-space:normal;line-height:1.2;text-align:center;gap:4px}.topbar-right #addCardButton svg{flex:none}}

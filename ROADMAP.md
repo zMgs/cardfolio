@@ -232,3 +232,7 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - [ ] Homologação em produção (inclui WebGL, FX real e perfil autenticado).
 - [ ] Revisão de segurança e acesso para beta fechado (até 10 convidados); sem considerar OAuth em modo teste como restrição de cadastro por e-mail.
 - [ ] Design geral aprovado pelo usuário, V10 com perfil/compartilhamento opcional privado por padrão, documentação e release. API MYP nacional aguarda autorização e não bloqueia beta.
+
+## V9.1.1 — Design Refinements
+- [x] Ajustes solicitados de ordem dos botões, acento, hover, cabeçalho e rodapé.
+- [ ] Conferência visual no site publicado e beta fechado após revisão de segurança.

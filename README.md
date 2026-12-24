@@ -322,3 +322,12 @@ Validação local: 22 suítes JS aprovadas (inclui teste MYP com o pacote indepe
 Backup JSON antes de atualizar, substituir somente os arquivos do ZIP de atualização e aguardar o deployment. Nenhuma nova query ou variável de ambiente. Não alterar a infraestrutura nem o widget MYP independente. Confirmar a interface e o funcionamento em PC/celular, avatar em contas diferentes, backup, câmbio real e navegação WebGL.
 
 Validação local: 22 suítes JS (teste MYP usa ZIP original independente), fixture de design com HTML/CSS/JS e APIs simuladas em 320/375/768/1280 px, fixture de fichário nos mesmos tamanhos e perfil em 320/375/440/768/1280 px. Sem deployment real, cotação real ou WebGL no teste de design. O beta para até dez amigos é objetivo posterior, condicionado à revisão de segurança, configuração de acesso e homologação; não equivale à abertura pública.
+
+## V9.1.1 — Design Refinements
+
+- Adicionar e remover páginas lado a lado, seguidos por Importar e Exportar; mesmos IDs e ações.
+- Acento lilás alinhado usando o glifo nativo `ó` com o corpo do `o` branco.
+- Hover e foco de teclado nas ferramentas avançadas.
+- Três botões principais com largura e altura iguais; avatar continua visível no mobile.
+- Créditos em linha abaixo da assinatura do rodapé; Wishlist permanece no canto.
+- Alterações apenas de apresentação, sem migração SQL, credenciais ou alterações em JS de produção. Atualize os arquivos do ZIP e recarregue o navegador.
