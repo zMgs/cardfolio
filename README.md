@@ -418,3 +418,6 @@ Execute 041 e 042 com compartilhamento desligado. Autorize individualmente a ima
 
 ## V10.2.2 — Feedback mobile
 Em telas estreitas ou dispositivos com ponteiro coarse, o feedback abre diretamente no Google Forms, na mesma aba. Desktop mantém a incorporação opcional e link direto visível antes do carregamento. Preserve feedback-config.js e beta-config.js já configurados. Sem mudanças no banco ou CSP.
+
+## V10.2.3 — Imagens por URL no fichário 3D
+O relay de imagens agora permite o diretório público `repositorio.sbrauble.com/arquivos/in/pokemon_bkp/cd/` para arquivos JPEG, PNG e WebP, preservando os limites e bloqueios existentes. O fichário 3D já usa esse relay quando o carregamento CORS direto falha. URLs externas de outros domínios sem CORS podem exigir upload manual; não há proxy genérico. Nenhuma alteração na autorização de compartilhamento público ou no Storage. Validar a URL real em produção após deploy; testes locais usam respostas simuladas.
