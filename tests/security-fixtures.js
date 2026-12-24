@@ -1,8 +1,14 @@
 const assert=require('node:assert/strict');
-const {directive}=require('./csp-test-utils');
+const {directive,sourcesForHostname}=require('./csp-test-utils');
 const origin='https://cardfolio-myp-widget.vercel.app';
 assert.deepEqual(directive(`frame-src ${origin} https://docs.google.com; object-src 'none'`,'frame-src'),[origin,'https://docs.google.com']);
-for(const wrong of [`${origin}.invalid`,`https://invalid.test/${origin}`,`${origin}:444`])assert(!directive(`frame-src ${wrong}`,'frame-src').includes(origin));
+for(const wrong of [`${origin}.invalid`,`https://invalid.test/${origin}`,`${origin}:444`])assert.equal(directive(`frame-src ${wrong}`,'frame-src').some(token=>token===origin),false);
 assert.throws(()=>directive('frame-src a; frame-src b','frame-src'));
 assert.throws(()=>directive('x-frame-src a','frame-src'));
-console.log('OK: exact CSP tokens and ambiguous directives rejected');
+const forbiddenHost='mypcards.com';
+const forbiddenSources=['https://mypcards.com','https://mypcards.com/js/embed.js','https://mypcards.com:444/'];
+const lookalikes=['https://mypcards.com.invalid','https://invalid.test/mypcards.com','https://invalid.test/?next=https://mypcards.com'];
+assert.deepEqual(sourcesForHostname(`script-src 'self' ${forbiddenSources.join(' ')} ${lookalikes.join(' ')}`,forbiddenHost),forbiddenSources);
+assert.deepEqual(sourcesForHostname(`frame-src ${lookalikes.join(' ')}`,forbiddenHost),[]);
+assert.deepEqual(sourcesForHostname("script-src 'self' https://www.mypcards.com/js/embed.js",'www.mypcards.com'),['https://www.mypcards.com/js/embed.js']);
+console.log('OK: exact CSP tokens, parsed source hostnames and ambiguous directives rejected');
