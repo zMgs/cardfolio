@@ -1,3 +1,4 @@
+const {permit}=require('../server/catalog-budget');
 const cache=new Map(), calls=[];let pending=0;
 module.exports=async(req,res)=>{
  if(req.method!=='GET')return res.status(405).end();
@@ -7,7 +8,7 @@ module.exports=async(req,res)=>{
  while(calls.length&&now-calls[0]>=60000)calls.shift();
  if(calls.length>=8||pending>=2)return res.status(429).json({error:'Aguarde um minuto e tente novamente.'});
  calls.push(now);pending++;
- try{const headers={Accept:'application/json'};if(process.env.MYPCARDS_API_TOKEN)headers['X-Api-Token']=process.env.MYPCARDS_API_TOKEN;
+ try{if(!await permit('myp',res))return;const headers={Accept:'application/json'};if(process.env.MYPCARDS_API_TOKEN)headers['X-Api-Token']=process.env.MYPCARDS_API_TOKEN;
  const r=await fetch('https://mypcards.com/api/v1/magic/carta/'+encodeURIComponent(q.trim()),{headers,redirect:'error',signal:AbortSignal.timeout(8000)});
  if(!r.ok)return res.status(r.status===429?429:502).json({error:'Consulta MYP Cards indisponível (HTTP '+r.status+').'});
  const body=await r.json();if(!Array.isArray(body.cards))throw Error('Formato inesperado');
