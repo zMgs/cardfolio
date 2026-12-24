@@ -149,7 +149,7 @@ render();message('Conectando ao serviço de contas…');
 try{
   const response=await fetch('/api/auth-config',{cache:'no-store'});if(!response.ok)throw Error();
   const config=await response.json();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.url)||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.key))throw Error();
-  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/+esm');
   authOrigin=config.url;
   client=createClient(config.url,config.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit',storageKey:'cardfolio-auth-v9'}});
   const gate=$('cloudGate');

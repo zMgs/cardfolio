@@ -398,3 +398,8 @@ Validação local: 22 suítes JS (teste MYP usa ZIP original independente), fixt
 - Barra de rolagem fina e roxa, com trilho escuro e cantos arredondados nos navegadores compatíveis. Mantém o comportamento nativo em dispositivos touch.
 - CSS restrito ao modal da ficha, sem alterações em JavaScript de produção, MYP, dados ou infraestrutura. Atualize `index.html` e `styles.css` e recarregue.
 - Testes: `python tests/card-detail-viewer.py` e `python tests/card-detail-spacing.py` (Chromium/Playwright, APIs simuladas).
+
+
+## V10.1.0 — Final Security Review (candidata ao beta)
+
+Orçamento compartilhado das rotas de catálogo, token de escopo restrito, quota de novos objetos Storage, limite de payload e atualização pontual do SDK. Instalação e limitações: [SECURITY-BETA.md](SECURITY-BETA.md). Próximo: V10.2 — convites de beta, política de privacidade, termos e monitoramento.

@@ -281,3 +281,8 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 ## V9.1.4 — Card Detail Viewer
 - [x] Arte fixa no desktop, coluna única no mobile, scrollbar temática e espaçamento preservado.
 - [ ] Homologação no site publicado, incluindo dispositivos reais e MYP.
+
+
+## V10.1.0 — Final Security Review (candidata ao beta)
+
+Orçamento compartilhado das rotas de catálogo, token de escopo restrito, quota de novos objetos Storage, limite de payload e atualização pontual do SDK. Instalação e limitações: [SECURITY-BETA.md](SECURITY-BETA.md). Próximo: V10.2 — convites de beta, política de privacidade, termos e monitoramento.
