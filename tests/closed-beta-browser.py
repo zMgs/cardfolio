@@ -15,7 +15,7 @@ def load(page,file,cfg):
     html=re.sub(r'<link\b[^>]*>','',html)
     page.set_content(html)
     page.add_style_tag(content=(root/'beta.css').read_text())
-    code=module_url(info.replace('./beta-config.js?v=10.2.0',module_url(cfg)).replace('./feedback-config.js?v=10.2.1',module_url("export const feedbackFormURL='https://docs.google.com/forms/d/e/1FAIpQLTestFixture123456/viewform';")))
+    code=module_url(info.replace('./beta-config.js?v=10.2.0',module_url(cfg)).replace('./feedback-config.js?v=10.2.2',module_url("export const feedbackFormURL='https://docs.google.com/forms/d/e/1FAIpQLTestFixture123456/viewform';")))
     page.evaluate('async code=>{await import(code)}',code)
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'],headless=True)
@@ -34,12 +34,31 @@ with sync_playwright() as p:
             assert page.locator('[data-beta-draft]').is_hidden()
             assert page.locator('[data-beta-contact]').get_attribute('href')=='mailto:teste@example.invalid'
             if file=='beta.html':
-                assert page.locator('#betaSend').is_enabled()
-                assert page.locator('#betaFormFrame').get_attribute('src') is None
-                page.locator('#betaSend').click();assert page.locator('#betaFormFrame').get_attribute('src').endswith('/viewform?embedded=true')
                 assert page.locator('#betaFormLink').is_visible()
+                assert page.locator('#betaFormLink').get_attribute('href').endswith('/viewform')
+                assert page.locator('#betaFormLink').get_attribute('target') is None
+                assert page.locator('#betaFormFrame').get_attribute('src') is None
+                if w<768:
+                    assert page.locator('#betaSend').is_hidden()
+                    assert page.locator('#betaFormFrame').is_hidden()
+                else:
+                    assert page.locator('#betaSend').is_enabled()
+                    page.locator('#betaSend').click();assert page.locator('#betaFormFrame').get_attribute('src').endswith('/viewform?embedded=true')
+                    assert page.locator('#betaFormLink').is_visible()
             else: assert page.locator('[data-beta-controller]').inner_text()=='Responsável de teste'
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             page.close()
         print(f'OK {w}px: draft, disabled feedback, contact config, form validation, layout')
+    # A landscape touch device still gets the direct link, not an iframe.
+    page=browser.new_page(viewport={'width':900,'height':500},has_touch=True,is_mobile=True)
+    page.route('https://**/*',lambda r:r.fulfill(status=200,content_type='text/html',body='<h1>Form fixture</h1>'))
+    load(page,'beta.html',"export const betaConfig={controllerName:'Teste',contactEmail:'teste@example.invalid',reviewed:true};")
+    assert page.locator('#betaSend').is_hidden()
+    assert page.locator('#betaFormFrame').get_attribute('src') is None
+    assert page.locator('#betaFormLink').is_visible()
+    assert page.locator('#betaFormLink').get_attribute('href')=='https://docs.google.com/forms/d/e/1FAIpQLTestFixture123456/viewform'
+    assert page.locator('#betaFormLink').get_attribute('target') is None
+    # This environment blocks external main-frame navigation; verify the actual link target and absence of iframe instead.
+    page.close()
+    print('OK: landscape touch device, direct same-tab link, no iframe')
     browser.close()
