@@ -1,6 +1,6 @@
 import {sharingOwner} from './sharing-owner.js?v=10.0.4';
 import {accountData} from './account-data.js?v=10.0.0';
-import {accountCenter} from './account-center.js?v=9.1.0';
+import {accountCenter} from './account-center.js?v=10.1.1';
 import {googleAvailable,googleAuthorization,googleReturnFailed} from './google-auth.js?v=9.0.7';
 import {cloudLibrary} from './cloud.js?v=10.0.0';
 import {mergeLibrary} from './smart-merge.js?v=9.0.9';

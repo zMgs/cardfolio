@@ -403,3 +403,8 @@ Validação local: 22 suítes JS (teste MYP usa ZIP original independente), fixt
 ## V10.1.0 — Final Security Review (candidata ao beta)
 
 Orçamento compartilhado das rotas de catálogo, token de escopo restrito, quota de novos objetos Storage, limite de payload e atualização pontual do SDK. Instalação e limitações: [SECURITY-BETA.md](SECURITY-BETA.md). Próximo: V10.2 — convites de beta, política de privacidade, termos e monitoramento.
+
+
+## V10.1.1 — Social Password Recovery
+
+Permite solicitar o link de recuperação para a própria conta com e-mail confirmado, inclusive contas exclusivamente Google. A identidade `email` não é prova de existência de senha. Mantém a recuperação existente, os bloqueios durante exclusão e o UUID da conta. Nenhuma migração ou nova credencial. Validar envio real, definição de senha, login por senha e Google na mesma conta e preservação da coleção antes de homologar.
