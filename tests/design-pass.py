@@ -17,7 +17,7 @@ with sync_playwright() as p:
   page.wait_for_function('fx===5.75');assert page.evaluate('fxRequests')==1;page.evaluate('refreshFx()');assert page.evaluate('fxRequests')==1
   assert page.locator('#fxRate').count()==0;assert page.locator('#fxStatus').text_content().find('2026-12-22')>=0
   for i in ('importButton','exportButton'):assert page.locator('#binderSection #'+i).count()==1 and page.locator('#'+i).count()==1
-  assert page.locator('.section-actions button').evaluate_all('els=>els.map(e=>e.id)')==['addPagesButton','removePageButton','importButton','exportButton','renameBinderButton']
+  assert page.locator('.section-actions button').evaluate_all('els=>els.map(e=>e.id)')==['addPagesButton','removePageButton','importButton','exportButton','renameBinderButton','shareButton']
   assert page.locator('.brand-word').text_content()=='Cardfólio'
   assert page.locator('.brand-accent').evaluate('e=>getComputedStyle(e,"::after").content')=='"o"'
   boxes=[page.locator('#'+i).bounding_box() for i in ('accountButton','collectionButton','addCardButton')]
