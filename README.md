@@ -1,3 +1,7 @@
+# V10.0.4 — Cover Authorization Fix
+
+- Aguarda até cinco segundos por sincronização transitória, sem mudar a revisão autorizada; identifica falhas locais e retornos conhecidos da RPC. Não repete automaticamente a operação de publicação. Nenhuma alteração nas permissões SQL ou Storage. Diagnóstico 033 opcional, somente leitura. Homologação real pendente.
+
 # V10.0.3 — Shared Custom Covers
 
 - Run `supabase/031_shared_custom_covers.sql` then `032_shared_covers_isolation_test.sql` with sharing disabled; the second rolls back all changes. Do not deploy if either fails.

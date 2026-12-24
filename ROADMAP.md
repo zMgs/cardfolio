@@ -1,3 +1,7 @@
+# V10.0.4 — Cover Authorization Fix
+
+- Aguarda até cinco segundos por sincronização transitória, sem mudar a revisão autorizada; identifica falhas locais e retornos conhecidos da RPC. Não repete automaticamente a operação de publicação. Nenhuma alteração nas permissões SQL ou Storage. Diagnóstico 033 opcional, somente leitura. Homologação real pendente.
+
 # V10.0.3 — Shared Custom Covers
 
 - Explicit cover consent and bounded derivative; privacy by default; automatic refresh after owner sync; old cover invalidation and revocation.

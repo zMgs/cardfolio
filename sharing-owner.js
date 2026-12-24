@@ -15,7 +15,7 @@ export async function createCoverPreview(value){
 export function sharingOwner({getClient,getSession,ready,canPublish,getRevision,getBinders,openAccount}){
  const $=id=>document.getElementById(id),dialog=$('shareDialog');
  let status=null,busy=false,epoch=0,owner=null,coverStatus=null,refreshBusy=false,lastRefresh=null,lastAttempt=0;
- const coverRpc=async(p_action,extra={})=>{const {data,error}=await getClient().rpc('cardfolio_cover_owner_v10',{p_action,...extra});if(error||!Array.isArray(data?.covers))throw Error('Capa indisponível');return data;};
+ const coverRpc=async(p_action,extra={})=>{const {data,error}=await getClient().rpc('cardfolio_cover_owner_v10',{p_action,...extra});if(error)throw error;if(!Array.isArray(data?.covers))throw Error('COVER_RESPONSE');return data;};
  const coverFor=()=>getBinders().find(b=>b.id===$('shareBinder').value)?.coverImage;
  const coverConsent=()=>coverStatus?.covers?.find(c=>c.binderId===$('shareBinder').value);
  const hasLocalCover=v=>typeof v==='string'&&v.startsWith('data:image/jpeg;base64,');
@@ -79,15 +79,33 @@ export function sharingOwner({getClient,getSession,ready,canPublish,getRevision,
  $('sharePublish').onclick=()=>{const visibility=$('shareVisibility').value,p_binder=$('shareBinder').value;if(!p_binder)return;if(visibility==='private'){if(confirm('Revogar o acesso a este fichário?'))void run('revoke',{p_binder});return;}if(visibility==='public'&&!status?.profile){say('Ative o perfil público primeiro.');return;}if(!confirm('Compartilhar a versão salva deste fichário, inclusive futuras alterações? Qualquer pessoa com o link poderá visualizar. Imagens privadas e custos não serão publicados. Você pode autorizar uma prévia da capa separadamente.'))return;void run('publish',{p_binder,p_visibility:visibility,p_prices:$('sharePrices').checked,p_revision:getRevision()});};
  $('shareRevoke').onclick=()=>{if(confirm('Revogar este link?'))void run('revoke',{p_binder:$('shareBinder').value});};
  $('shareRotate').onclick=()=>{if(confirm('Criar outro link e invalidar o anterior?'))void run('rotate',{p_binder:$('shareBinder').value,p_revision:getRevision()});};
+ // The focus/visibility events and periodic polling can start a read while canvas is decoding.
+ // Wait only for the same saved revision; never silently authorize a new image or retry a mutation.
+ async function waitCoverReady(still){
+  for(let i=0;i<25;i++){
+   if(!still())throw Error('COVER_CHANGED');
+   if(canPublish())return;
+   await new Promise(resolve=>setTimeout(resolve,200));
+  }
+  if(!still())throw Error('COVER_CHANGED');
+  if(!canPublish())throw Error('COVER_SYNC');
+ }
+ function coverError(error){
+  const reason=String(error?.message||'');
+  const messages={COVER_CHANGED:'A coleção mudou durante a autorização. Feche a janela, sincronize e confira a capa antes de autorizar novamente. [CAPA-REV]',COVER_SYNC:'A sincronização ainda está em andamento. Tente novamente após concluir. [CAPA-SYNC]',COVER_RESPONSE:'Resposta inesperada do serviço de capas. [CAPA-RESPOSTA]', 'Refresh saved binder first':'A revisão salva mudou. Feche a janela e sincronize antes de tentar novamente. [CAPA-REV]', 'Invalid cover preview':'O servidor não reconheceu a capa salva ou a miniatura JPEG. [CAPA-FORMATO]', 'Public binder required':'Salve o fichário como listado no perfil público. [CAPA-PUBLICO]', 'Sharing disabled':'Compartilhamento desativado pelo administrador. [CAPA-OFF]', 'Account read only':'A conta está em modo somente leitura. [CAPA-BLOQUEIO]', 'Verified account required':'Entre novamente com sua conta confirmada. [CAPA-CONTA]', 'Capa indisponível':'A imagem da capa não está disponível no navegador. [CAPA-LOCAL]', 'Capa inválida':'A imagem da capa é inválida. [CAPA-LOCAL]', 'Prévia muito grande':'A miniatura ultrapassou o limite. [CAPA-TAMANHO]'};
+  if(Object.prototype.hasOwnProperty.call(messages,reason))return messages[reason];
+  const code=String(error?.code||'');
+  return 'Não foi possível alterar a capa pública. '+(/^[A-Z0-9]{5,10}$/.test(code)?'[CAPA-'+code+']':'[CAPA-IMAGEM/REDE]');
+ }
  async function changeCover(action){
   if(busy||!ready()||!dialog.open)return;const id=getSession()?.user?.id,e=epoch,binder=$('shareBinder').value,rev=getRevision();
   if(!id||!binder)return;
-  if(action==='enable'&&(!canPublish()||rev==null)){say('Aguarde a sincronização completa e tente novamente.');return;}
+  if(action==='enable'&&rev==null){say('Aguarde a sincronização completa e tente novamente. [CAPA-SYNC]');return;}
   if(!confirm(action==='enable'?'Autorizar a publicação de uma miniatura desta capa e das futuras capas deste fichário? Qualquer visitante do perfil poderá vê-la.':'Remover a prévia pública da capa e cancelar a autorização?'))return;
   busy=true;render();say('Consultando…');
-  try{let extra={p_binder:binder};if(action==='enable'){const preview=await createCoverPreview(coverFor());if(!same(id,e)||!canPublish()||getRevision()!==rev)throw Error();extra={...extra,p_revision:rev,p_preview:preview};}
+  try{let extra={p_binder:binder};if(action==='enable'){const source=coverFor();const still=()=>same(id,e)&&ready()&&getRevision()===rev&&$('shareBinder').value===binder&&coverFor()===source;await waitCoverReady(still);const preview=await createCoverPreview(source);await waitCoverReady(still);extra={...extra,p_revision:rev,p_preview:preview};}
    const cs=await coverRpc(action,extra);if(!same(id,e))return;coverStatus=cs;lastRefresh=null;say(action==='enable'?'Prévia da capa publicada.':'Prévia revogada. Cópias já feitas não podem ser apagadas.');
-  }catch{if(same(id,e))say('Não foi possível alterar a capa pública. Confira a sincronização e tente novamente.');}
+  }catch(error){if(same(id,e))say(coverError(error));}
   finally{if(same(id,e)){busy=false;render();}}
  }
  $('shareCoverEnable').onclick=()=>void changeCover('enable');$('shareCoverDisable').onclick=()=>void changeCover('disable');
