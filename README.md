@@ -331,3 +331,9 @@ Validação local: 22 suítes JS (teste MYP usa ZIP original independente), fixt
 - Três botões principais com largura e altura iguais; avatar continua visível no mobile.
 - Créditos em linha abaixo da assinatura do rodapé; Wishlist permanece no canto.
 - Alterações apenas de apresentação, sem migração SQL, credenciais ou alterações em JS de produção. Atualize os arquivos do ZIP e recarregue o navegador.
+
+## V9.1.2 — Page Navigation Fix
+
+- Botões +/- e setas do teclado no campo Ir à página avançam ou retornam pelo grupo visível: 1 página no modo individual e 2 no modo duplo (1–2 → 3–4 → 5–6).
+- Digitação direta continua aceitando o número literal da página, inclusive números pares. Os botões são desativados nos limites do grupo visível, inclusive última página ímpar.
+- Sem alteração de dados, Supabase, sincronização ou WebGL. Atualize os arquivos e recarregue o navegador.

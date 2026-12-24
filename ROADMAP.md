@@ -236,3 +236,7 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 ## V9.1.1 — Design Refinements
 - [x] Ajustes solicitados de ordem dos botões, acento, hover, cabeçalho e rodapé.
 - [ ] Conferência visual no site publicado e beta fechado após revisão de segurança.
+
+## V9.1.2 — Page Navigation Fix
+- Navegação +/- por grupo visível; entrada direta preservada.
+- Homologação em produção pendente; sem alteração de infraestrutura.

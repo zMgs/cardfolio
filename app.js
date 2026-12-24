@@ -180,7 +180,7 @@ function render(){
   $('scenePrev').disabled=spreadIndex===0;$('sceneNext').disabled=spreadIndex+1>=spreadCount(b);
   $('addPagesButton').title=`Adicionar ${viewPages===1?'uma página':'duas páginas'}`;$('addPagesButton').setAttribute('aria-label',$('addPagesButton').title);
   $('pageDots').innerHTML=Array.from({length:Math.min(spreadCount(b),101)},(_,j)=>Math.max(0,Math.min(spreadIndex-50,spreadCount(b)-101))+j).map(i=>`<button class="page-dot ${i===spreadIndex?'active':''}" data-jump="${i}" aria-label="Ver página(s) ${pageRange(i,b)}" title="Página(s) ${pageRange(i,b)}"></button>`).join('');
-  const first=spreadIndex*viewPages+1,max=b.slots.length/perPage(b),chosen=Number($('pageJump').value);$('pageJump').max=String(max);if(!Number.isInteger(chosen)||chosen<first||chosen>Math.min(max,first+viewPages-1))$('pageJump').value=String(first);$('pageMinus').disabled=Number($('pageJump').value)<=1;$('pagePlus').disabled=Number($('pageJump').value)>=max;
+  const first=spreadIndex*viewPages+1,max=b.slots.length/perPage(b),chosen=Number($('pageJump').value);$('pageJump').max=String(max);if(!Number.isInteger(chosen)||chosen<first||chosen>Math.min(max,first+viewPages-1))$('pageJump').value=String(first);$('pageMinus').disabled=spreadIndex===0;$('pagePlus').disabled=spreadIndex+1>=spreadCount(b);$('pageMinus').setAttribute('aria-label',viewPages===2?'Voltar duas páginas':'Voltar uma página');$('pagePlus').setAttribute('aria-label',viewPages===2?'Avançar duas páginas':'Avançar uma página');
   if(!$('binderSearchResults').hidden)binderSearch();
   renderPages();renderShelf();renderPicker('colorPicker',b.customColor?'':b.color);$('customColor').value=b.customColor||COLORS[b.color].cover;$('customSwatch').classList.toggle('selected',!!b.customColor);$('customSwatch').style.setProperty('--picked-color',b.customColor||'');$('coverStatus').textContent=b.coverImage?'Capa personalizada ativa':'Nenhuma capa personalizada';showFx();
 }
@@ -382,7 +382,9 @@ function setupEvents(){
   $('binderQuery').addEventListener('keydown',e=>{if(e.key==='Escape'){$('binderSearchResults').hidden=true;e.stopPropagation();}if(e.key==='Enter'){const h=$('binderSearchResults').querySelector('[data-binder-hit]');if(h){e.preventDefault();jumpBinderHit(Number(h.dataset.binderHit));}}});
   $('binderSearchResults').addEventListener('click',e=>{const h=e.target.closest('[data-binder-hit]');if(h)jumpBinderHit(Number(h.dataset.binderHit));});
   function goPage(v){const b=activeBinder(),max=b.slots.length/perPage(b);if(animating)return;if(!Number.isInteger(v)||v<1||v>max){render();return;}$('pageJump').value=String(v);spreadIndex=Math.floor((v-1)/viewPages);hidePreview();render();}
-  $('pageJump').addEventListener('change',e=>goPage(Number(e.target.value)));$('pageJump').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();goPage(Number(e.target.value));}});$('pageMinus').addEventListener('click',()=>goPage(Number($('pageJump').value)-1));$('pagePlus').addEventListener('click',()=>goPage(Number($('pageJump').value)+1));
+  // Step between visible page groups; direct numeric entry still selects a literal page.
+  function stepPage(delta){const next=spreadIndex+delta;if(animating||next<0||next>=spreadCount(activeBinder()))return;goPage(next*viewPages+1);}
+  $('pageJump').addEventListener('change',e=>goPage(Number(e.target.value)));$('pageJump').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();goPage(Number(e.target.value));}else if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();stepPage(e.key==='ArrowUp'?1:-1);}});$('pageMinus').addEventListener('click',()=>stepPage(-1));$('pagePlus').addEventListener('click',()=>stepPage(1));
   document.addEventListener('click',e=>{if(!e.target.closest('#binderSearch'))$('binderSearchResults').hidden=true;});
   $('addCardButton').addEventListener('click',()=>openAdd());
 
