@@ -7,6 +7,6 @@ assert.ok(link);
 assert.ok(link.includes('href="https://wishlist-ligafest.vercel.app/"'));
 assert.ok(link.includes('target="_blank"'));
 assert.ok(link.includes('rel="noopener noreferrer"'));
-assert.ok(html.includes('styles.css?v=9.1.1'));
+assert.ok(html.includes('styles.css?v=9.1.3'));
 assert.equal((html.match(/id="wishlistLink"/g)||[]).length,1);
 console.log('OK: destino, nova aba, segurança, cache CSS e ID único.');
