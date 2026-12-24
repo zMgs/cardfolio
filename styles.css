@@ -118,3 +118,37 @@ body.deletion-readonly :is(.cover-file-button,.custom-swatch){pointer-events:non
  #detailsDialog .details-art img,#detailsDialog .details-art .card-fallback{max-width:240px}
  #detailsDialog .details-data{padding:20px;gap:20px}
 }
+
+/* V9.1.4 — Card viewer: sticky artwork on desktop, natural mobile flow.
+   Keep the dialog as the only scroll container (also for the MYP widget). */
+#detailsDialog{
+ --detail-art-column:38%;
+ --detail-art-height:min(calc(87vh - 54px),866px);
+ width:min(900px,calc(100vw - 32px));
+ overflow-y:auto;overflow-x:hidden;
+ scrollbar-width:thin;scrollbar-color:#7661ad #141827;
+}
+@supports(height:100dvh){
+ #detailsDialog{max-height:min(87dvh,920px);--detail-art-height:min(calc(87dvh - 54px),866px)}
+}
+#detailsDialog::-webkit-scrollbar{width:9px}
+#detailsDialog::-webkit-scrollbar-track{background:#141827;border-radius:12px}
+#detailsDialog::-webkit-scrollbar-thumb{background:#7661ad;border:2px solid #141827;border-radius:12px}
+#detailsDialog::-webkit-scrollbar-thumb:hover{background:#a991ff}
+#detailsDialog .details-layout{grid-template-columns:minmax(0,var(--detail-art-column)) minmax(0,1fr);align-items:start;background:linear-gradient(to right,#111523 0 var(--detail-art-column),#171b2a var(--detail-art-column) 100%)}
+#detailsDialog .details-art{
+ position:sticky;top:0;align-self:start;min-width:0;
+ padding:26px 22px;align-items:flex-start;
+ background:radial-gradient(ellipse at 50% 42%,#58488b66,transparent 76%);
+}
+#detailsDialog .details-art img{display:block;width:auto;height:auto;max-width:min(100%,320px);max-height:var(--detail-art-height);object-fit:contain}
+#detailsDialog .details-art .card-fallback{width:min(100%,320px,calc(var(--detail-art-height) * .717647));height:auto;max-width:100%;aspect-ratio:488/680}
+@media(max-width:700px){
+ #detailsDialog{width:calc(100vw - 24px);--detail-art-height:min(36vh,300px)}
+ @supports(height:100dvh){#detailsDialog{--detail-art-height:min(36dvh,300px)}}
+ #detailsDialog .details-layout{grid-template-columns:minmax(0,1fr);background:#171b2a}
+ #detailsDialog .details-art{position:static;padding:20px 18px;align-items:center;background:radial-gradient(ellipse at 50% 50%,#58488b66,transparent 78%),#111523}
+ #detailsDialog .details-art img{max-width:min(100%,240px)}
+ #detailsDialog .details-art .card-fallback{width:min(100%,240px,calc(var(--detail-art-height) * .717647))}
+ #detailsDialog .details-data{padding:20px;gap:20px}
+}

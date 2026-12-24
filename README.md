@@ -343,3 +343,11 @@ Validação local: 22 suítes JS (teste MYP usa ZIP original independente), fixt
 - Espaçamento vertical entre título, preço, aquisição, mercado brasileiro, widget, dados e ações na ficha da carta. Botões e links com mais espaço; layout de coluna única até 600 px.
 - CSS restrito a `#detailsDialog`; nenhuma alteração de JavaScript de produção, integração MYP, dados ou infraestrutura. Atualize `styles.css` e `index.html` (nova versão do CSS).
 - Teste de navegador: `python tests/card-detail-spacing.py` (Chromium/Playwright, APIs e widget simulados, sem WebGL).
+
+## V9.1.4 — Card Detail Viewer
+
+- Desktop: ficha até 900 px, arte alinhada ao topo e fixa durante a rolagem dos detalhes; carta limitada à altura útil do modal, inclusive em telas baixas.
+- Mobile (até 700 px): carta acima dos detalhes, com altura proporcional à tela; rolagem única e natural, sem painel preso que ocupe a tela inteira.
+- Barra de rolagem fina e roxa, com trilho escuro e cantos arredondados nos navegadores compatíveis. Mantém o comportamento nativo em dispositivos touch.
+- CSS restrito ao modal da ficha, sem alterações em JavaScript de produção, MYP, dados ou infraestrutura. Atualize `index.html` e `styles.css` e recarregue.
+- Testes: `python tests/card-detail-viewer.py` e `python tests/card-detail-spacing.py` (Chromium/Playwright, APIs simuladas).

@@ -244,3 +244,7 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 ## V9.1.3 — Card Detail Spacing
 - [x] Mais espaço na ficha da carta, mantendo a ordem e ações existentes.
 - [ ] Conferência no site publicado; integração MYP real inalterada.
+
+## V9.1.4 — Card Detail Viewer
+- [x] Arte fixa no desktop, coluna única no mobile, scrollbar temática e espaçamento preservado.
+- [ ] Homologação no site publicado, incluindo dispositivos reais e MYP.
