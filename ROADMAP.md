@@ -1,3 +1,10 @@
+# V10.0.1 — Correção do compartilhamento
+
+- Normalização de URLs Scryfall; distinção de visibilidade explícita; diagnóstico de imagens. Homologação real pendente.
+- V10.1 segurança e V10.2 beta permanecem planejadas.
+
+---
+
 # V10.0 — atualização do roadmap
 
 - V9.1.4: ponto estável homologado pelo proprietário.

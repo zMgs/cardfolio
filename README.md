@@ -1,3 +1,9 @@
+# V10.0.1 — Sharing Image Fix
+
+Execute `supabase/028_sharing_catalog_images.sql` integralmente (PASS esperado); ela mantém as permissões e apenas normaliza o sufixo numérico de URLs Scryfall. `029_sharing_image_diagnostic.sql` é diagnóstico opcional, somente leitura, sem tokens. Publique os arquivos alterados, atualize o link e selecione explicitamente “Exibir no perfil público” para listar o fichário; links não listados continuam ocultos. Fotos privadas e URLs com credenciais continuam bloqueadas. O SQL precisa ser validado no Supabase real.
+
+---
+
 # V10.0 — Public Collection & Sharing (candidata à homologação)
 
 Base V9.1.4. Compartilhamento opcional, privado por padrão, com visualizador HTML independente e somente leitura. O design e fichário 3D privados continuam intactos. **Não é liberação pública do cadastro.**
