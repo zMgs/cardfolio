@@ -303,3 +303,5 @@ Permite solicitar o link de recuperação para a própria conta com e-mail confi
 - [ ] API MYP Cards autorizada externamente; não bloqueia beta.
 
 - V10.2.1: prévias manuais autorizadas por carta e formulário incorporado (aguarda homologação). Google: teste real de criação autorizada e rejeitada ainda pendente.
+
+- V10.2.2: alternativa direta ao Forms no celular e fallback sempre visível no desktop; homologação real mobile pendente.

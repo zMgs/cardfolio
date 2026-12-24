@@ -41,3 +41,6 @@ Base V10.1.1 homologada. Pacote candidato; não habilita automaticamente o hook 
 
 ### V10.2.1
 Google Forms: crie formulário publicado para respondentes, desative resumo público e coleta automática de e-mails, não exija login nem upload de arquivos; mantenha respostas e planilha privadas. Use o endereço https://docs.google.com/forms/d/e/ID/viewform no feedback-config.js. Não substitua beta-config.js configurado. Revise novamente a política de privacidade, confirme envio de teste e retenção. O formulário é acessível por link; não é um mecanismo de autenticação do Cardfólio.
+
+### V10.2.2
+No celular, o botão de feedback abre o Google Forms como página principal do navegador, evitando iframe. No desktop, permanece a opção incorporada com link direto visível desde o início. Não substituir os arquivos configurados beta-config.js e feedback-config.js. Testar envio real no celular.

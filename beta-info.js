@@ -18,9 +18,23 @@ const panel=document.getElementById('betaFeedback');
 if(panel){
  const status=document.getElementById('betaFeedbackStatus'),load=document.getElementById('betaSend'),frame=document.getElementById('betaFormFrame'),link=document.getElementById('betaFormLink');
  load.disabled=true;
- import('./feedback-config.js?v=10.2.1').then(({feedbackFormURL})=>{
+ import('./feedback-config.js?v=10.2.2').then(({feedbackFormURL})=>{
   const url=safeFeedbackForm(feedbackFormURL);if(!ready||!url)return;
-  load.disabled=false;status.textContent='O formulário é operado pelo Google. Não inclua senhas, tokens ou dados privados. O endereço de atendimento continua disponível para privacidade.';
-  load.onclick=()=>{frame.src=url+'?embedded=true';frame.hidden=false;link.href=url;link.hidden=false;load.hidden=true;};
+  const compact=window.matchMedia('(max-width: 767px), (pointer: coarse)');
+  const privacy='O formulário é operado pelo Google. Não inclua senhas, tokens ou dados privados.';
+  link.href=url;link.hidden=false;
+  function updateMode(){
+   if(compact.matches){
+    load.hidden=true;frame.hidden=true;frame.removeAttribute('src');
+    link.classList.add('beta-form-primary');link.textContent='Preencher formulário de feedback';
+    status.textContent='No celular, o formulário abre diretamente no navegador para evitar bloqueios de conteúdo. Volte ao Cardfólio após enviar. '+privacy;
+   }else{
+    load.hidden=!frame.hidden;load.disabled=false;
+    link.classList.remove('beta-form-primary');link.textContent='Abrir diretamente no Google Forms';
+    status.textContent=privacy+' Se o formulário incorporado não carregar, use o link direto abaixo.';
+   }
+  }
+  load.onclick=()=>{if(compact.matches)return;frame.src=url+'?embedded=true';frame.hidden=false;load.hidden=true;};
+  updateMode();compact.addEventListener('change',updateMode);
  }).catch(()=>{});
 }

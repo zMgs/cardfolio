@@ -415,3 +415,6 @@ Instala allowlist privada de até dez endereços para novos cadastros via Before
 
 ## V10.2.1 — Imagens manuais e feedback
 Execute 041 e 042 com compartilhamento desligado. Autorize individualmente a imagem de upload no diálogo de compartilhamento; originais, URLs privadas e futuras imagens não são publicados. Máximo de 75 prévias JPEG por conta. Configure feedback-config.js com URL de respondente do Google Forms, mantendo beta-config.js existente. Veja BETA-RELEASE.md.
+
+## V10.2.2 — Feedback mobile
+Em telas estreitas ou dispositivos com ponteiro coarse, o feedback abre diretamente no Google Forms, na mesma aba. Desktop mantém a incorporação opcional e link direto visível antes do carregamento. Preserve feedback-config.js e beta-config.js já configurados. Sem mudanças no banco ou CSP.
