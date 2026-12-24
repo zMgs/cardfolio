@@ -240,3 +240,7 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 ## V9.1.2 — Page Navigation Fix
 - Navegação +/- por grupo visível; entrada direta preservada.
 - Homologação em produção pendente; sem alteração de infraestrutura.
+
+## V9.1.3 — Card Detail Spacing
+- [x] Mais espaço na ficha da carta, mantendo a ordem e ações existentes.
+- [ ] Conferência no site publicado; integração MYP real inalterada.

@@ -337,3 +337,9 @@ Validação local: 22 suítes JS (teste MYP usa ZIP original independente), fixt
 - Botões +/- e setas do teclado no campo Ir à página avançam ou retornam pelo grupo visível: 1 página no modo individual e 2 no modo duplo (1–2 → 3–4 → 5–6).
 - Digitação direta continua aceitando o número literal da página, inclusive números pares. Os botões são desativados nos limites do grupo visível, inclusive última página ímpar.
 - Sem alteração de dados, Supabase, sincronização ou WebGL. Atualize os arquivos e recarregue o navegador.
+
+## V9.1.3 — Card Detail Spacing
+
+- Espaçamento vertical entre título, preço, aquisição, mercado brasileiro, widget, dados e ações na ficha da carta. Botões e links com mais espaço; layout de coluna única até 600 px.
+- CSS restrito a `#detailsDialog`; nenhuma alteração de JavaScript de produção, integração MYP, dados ou infraestrutura. Atualize `styles.css` e `index.html` (nova versão do CSS).
+- Teste de navegador: `python tests/card-detail-spacing.py` (Chromium/Playwright, APIs e widget simulados, sem WebGL).
