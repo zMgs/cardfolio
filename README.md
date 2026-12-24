@@ -412,3 +412,6 @@ Permite solicitar o link de recuperação para a própria conta com e-mail confi
 ## V10.2.0 — Closed Beta Release (candidata)
 
 Instala allowlist privada de até dez endereços para novos cadastros via Before User Created Auth Hook, preservando usuários existentes e visitante. O hook precisa ser habilitado no painel, após `038` e `039`; a gestão de convites usa `040` somente no SQL Editor. Termos, política e feedback por e-mail são minutas até preencher `beta-config.js` e revisar. Sem nova variável de ambiente. Consulte [BETA-RELEASE.md](BETA-RELEASE.md) para instalação, segurança, aceite, testes e contingência. Não enviar convites antes das validações reais.
+
+## V10.2.1 — Imagens manuais e feedback
+Execute 041 e 042 com compartilhamento desligado. Autorize individualmente a imagem de upload no diálogo de compartilhamento; originais, URLs privadas e futuras imagens não são publicados. Máximo de 75 prévias JPEG por conta. Configure feedback-config.js com URL de respondente do Google Forms, mantendo beta-config.js existente. Veja BETA-RELEASE.md.

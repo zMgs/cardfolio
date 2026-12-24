@@ -301,3 +301,5 @@ Permite solicitar o link de recuperação para a própria conta com e-mail confi
 - [ ] Firewall, deployments antigos, revisão de credenciais, Auth e consumo.
 - [ ] Beta fechado (até dez novos endereços convidados) e monitoramento.
 - [ ] API MYP Cards autorizada externamente; não bloqueia beta.
+
+- V10.2.1: prévias manuais autorizadas por carta e formulário incorporado (aguarda homologação). Google: teste real de criação autorizada e rejeitada ainda pendente.
