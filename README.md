@@ -305,3 +305,20 @@ Validação local: 22 suítes JS; testes Chromium de conta/dados (320, 375, 1280
 4. Teste em fichário descartável antes de redimensionar coleções reais. Confirme a sincronização, backup v1/v2, pesquisa, navegação, drag & drop, e bloqueio de alterações durante solicitação de exclusão.
 
 Validação local: 22 suítes JS aprovadas (inclui teste MYP com o pacote independente original); Chromium HTML/CSS/JS sem WebGL em 320, 375, 768 e 1280 px, e regressão de exclusão em 375/1280 px com API simulada. Migração SQL e renderização WebGL em produção ainda precisam ser homologadas. Não foram feitos deploys nem alterações em bancos reais. A publicação ampla fica para depois do trabalho de design e da V10.
+
+## V9.1.0 — Design Pass (beta fechado)
+
+- Marca visual Cardfólio, com acento lilás e sem ponto final; nome técnico dos repositórios e URLs permanece inalterado.
+- Avatar e nome no cabeçalho; em telas pequenas, apenas avatar/iniciais. Reutiliza o perfil privado existente, carrega na inicialização e atualiza após salvar. Não grava perfil em cache separado.
+- Atalho TCG Wishlist Manager no rodapé, em nova aba. Crédito MYP Cards identifica cotações via widget, não implica acesso à API nacional.
+- Importar/exportar realocados ao cabeçalho do fichário; o backup ainda abrange **toda a coleção**. Importação ainda substitui a coleção após confirmação. A central Minha conta mantém seus atalhos.
+- Estrela abre ferramentas avançadas (sincronização, migração, verificação e taxa de câmbio). Status de salvamento e alertas de imagens permanecem visíveis; a sincronização automática é a mesma.
+- Valor de referência em BRL integral; informa separadamente a quantidade sem preço. Valores conhecidos continuam obedecendo à precedência existente: manual, API MYP autorizada, USD convertido.
+- Conversão automática Frankfurter: referência diária, consulta na inicialização/foco/reconexão quando cache tem mais de seis horas; fallback para última taxa local disponível, marcada com data ou data desconhecida. Não é cotação em tempo real. Nenhuma taxa fictícia se não houver referência disponível. Campo de câmbio manual retirado da personalização.
+- Controles de paginação centralizados, botões +/- e entrada numérica/Enter. No modo duplo, selecionar a página par mantém seu número, mostrando o par correto; um novo incremento avança normalmente. Modos de visualização, tamanhos e WebGL não foram alterados.
+- Cor personalizada em botão circular (seletor nativo do navegador); botão de upload da capa combina com Remover imagem. Presets mantidos.
+
+### Implantação
+Backup JSON antes de atualizar, substituir somente os arquivos do ZIP de atualização e aguardar o deployment. Nenhuma nova query ou variável de ambiente. Não alterar a infraestrutura nem o widget MYP independente. Confirmar a interface e o funcionamento em PC/celular, avatar em contas diferentes, backup, câmbio real e navegação WebGL.
+
+Validação local: 22 suítes JS (teste MYP usa ZIP original independente), fixture de design com HTML/CSS/JS e APIs simuladas em 320/375/768/1280 px, fixture de fichário nos mesmos tamanhos e perfil em 320/375/440/768/1280 px. Sem deployment real, cotação real ou WebGL no teste de design. O beta para até dez amigos é objetivo posterior, condicionado à revisão de segurança, configuração de acesso e homologação; não equivale à abertura pública.

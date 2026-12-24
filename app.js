@@ -50,7 +50,10 @@ function privateArt(v,kind){return typeof v==='string'&&/^cf-image:v1:[0-9a-f]{8
 function cardImage(v){return privateArt(v,'cards')||safeUrl(v);}
 function uid() { return (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`); }
 const currency = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
-let fx=Number(localStorage.getItem("cardfolio-fx"))||0;
+let fx=0,fxDate="",fxUpdated=0,fxBusy=false;
+try{const n=Number(localStorage.getItem("cardfolio-fx"));if(Number.isFinite(n)&&n>0)fx=n;fxDate=localStorage.getItem("cardfolio-fx-date")||"";fxUpdated=Number(localStorage.getItem("cardfolio-fx-updated"))||0;}catch{}
+function showFx(){const el=$("fxStatus");if(!el)return;el.textContent=fx?`Câmbio USD → BRL: ${currency.format(fx)} · ${fxDate||"última taxa salva (data desconhecida)"}${fxUpdated&&Date.now()-fxUpdated<21600000?"":" · última taxa disponível"}`:"Câmbio indisponível; referências em USD sem conversão.";}
+async function refreshFx(){if(fxBusy||typeof fetch!=="function")return;showFx();if(fxUpdated&&fx&&Date.now()-fxUpdated<21600000)return;fxBusy=true;try{const r=await fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=BRL",{signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error("Câmbio indisponível");const d=await r.json(),n=Number(d.rates?.BRL);if(!Number.isFinite(n)||n<=0||!/^\d{4}-\d{2}-\d{2}$/.test(d.date))throw Error("Taxa inválida");fx=n;fxDate=d.date;fxUpdated=Date.now();try{localStorage.setItem("cardfolio-fx",String(fx));localStorage.setItem("cardfolio-fx-date",fxDate);localStorage.setItem("cardfolio-fx-updated",String(fxUpdated));}catch{}if(!animating){render();if($("collectionDialog").open)collectionRender();}}catch{}finally{fxBusy=false;showFx();}}
 function mypNumber(v){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;}
 function mypClean(v){return v&&Number.isSafeInteger(Number(v.id))&&Number(v.id)>0?{id:Number(v.id),min:mypNumber(v.min),avg:mypNumber(v.avg),checkedAt:String(v.checkedAt||'').slice(0,40)}:null;}
 function brl(c){return c.priceBrl!=null?c.priceBrl:c.myp?.min!=null?c.myp.min:c.priceUsd!=null&&fx?c.priceUsd*fx:null;}
@@ -169,7 +172,7 @@ function render(){
   $('metricCards').innerHTML=`${countCards(b)} <small>cartas</small>`;
   $('metricPages').innerHTML=`${b.slots.length/perPage(b)} <small>páginas</small>`;
   const total=b.slots.filter(c=>c && !c.demo && brl(c)!=null).reduce((acc,c)=>acc+brl(c),0);
-  $('metricValue').textContent=currency.format(total)+(b.slots.some(c=>c&&!c.demo&&brl(c)==null)?' + …':'');$('mypMetricCredit').innerHTML=b.slots.some(c=>c?.myp?.min!=null&&c.priceBrl==null)?mypCredit:'';
+  const missing=b.slots.filter(c=>c&&!c.demo&&brl(c)==null).length;$('metricValue').textContent=currency.format(total);$('metricUnknown').hidden=!missing;$('metricUnknown').textContent=missing?`${missing} carta(s) sem preço · subtotal conhecido`:'';$('mypMetricCredit').innerHTML=b.slots.some(c=>c?.myp?.min!=null&&c.priceBrl==null)?mypCredit:'';
   $('binderBook').style.cssText=styleVars(b.color,b);
   $('spreadLabel').textContent=`PÁGINA${viewPages===2?'S':''} ${pageRange(spreadIndex,b)}`;
   $('pageCaption').textContent=`Página(s) ${pageRange(spreadIndex,b)} de ${b.slots.length/perPage(b)}`;
@@ -177,9 +180,9 @@ function render(){
   $('scenePrev').disabled=spreadIndex===0;$('sceneNext').disabled=spreadIndex+1>=spreadCount(b);
   $('addPagesButton').title=`Adicionar ${viewPages===1?'uma página':'duas páginas'}`;$('addPagesButton').setAttribute('aria-label',$('addPagesButton').title);
   $('pageDots').innerHTML=Array.from({length:Math.min(spreadCount(b),101)},(_,j)=>Math.max(0,Math.min(spreadIndex-50,spreadCount(b)-101))+j).map(i=>`<button class="page-dot ${i===spreadIndex?'active':''}" data-jump="${i}" aria-label="Ver página(s) ${pageRange(i,b)}" title="Página(s) ${pageRange(i,b)}"></button>`).join('');
-  $('pageJump').value=String(spreadIndex*viewPages+1);$('pageJump').max=String(b.slots.length/perPage(b));
+  const first=spreadIndex*viewPages+1,max=b.slots.length/perPage(b),chosen=Number($('pageJump').value);$('pageJump').max=String(max);if(!Number.isInteger(chosen)||chosen<first||chosen>Math.min(max,first+viewPages-1))$('pageJump').value=String(first);$('pageMinus').disabled=Number($('pageJump').value)<=1;$('pagePlus').disabled=Number($('pageJump').value)>=max;
   if(!$('binderSearchResults').hidden)binderSearch();
-  renderPages();renderShelf();renderPicker('colorPicker',b.customColor?'':b.color);$('customColor').value=b.customColor||COLORS[b.color].cover;$('fxRate').value=fx||'';
+  renderPages();renderShelf();renderPicker('colorPicker',b.customColor?'':b.color);$('customColor').value=b.customColor||COLORS[b.color].cover;$('customSwatch').classList.toggle('selected',!!b.customColor);$('customSwatch').style.setProperty('--picked-color',b.customColor||'');$('coverStatus').textContent=b.coverImage?'Capa personalizada ativa':'Nenhuma capa personalizada';showFx();
 }
 function deleteBinder(id){if(denyWrite()||animating)return;const b=state.binders.find(x=>x.id===id);if(!b)return;if(!window.confirm(`Excluir "${b.name}" e suas ${countCards(b)} cartas? Exporte um backup antes se necessário.`))return;state.binders=state.binders.filter(x=>x.id!==id);if(!state.binders.length)state.binders.push({id:uid(),name:'Minha coleção',color:'violet',gridSize:3,slots:blankSlots()});if(state.activeBinderId===id){state.activeBinderId=state.binders[0].id;spreadIndex=0;}persist();closeModal('binderDialog');render();toast('Fichário excluído.');}
 function chooseBinder(id){if(animating) return;if(!state.binders.some(b=>b.id===id))return;state.activeBinderId=id;spreadIndex=0;if(!accountReadOnly)persist();hidePreview();render();}
@@ -361,12 +364,12 @@ function setupCollection(){
 }
 
 function setupEvents(){
+ const tools=$('advancedTools');document.addEventListener('click',e=>{if(tools.open&&!tools.contains(e.target))tools.open=false;});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tools.open){tools.open=false;tools.querySelector('summary').focus();}});
  setupCollection();
  $('customColor').addEventListener('change',e=>{if(denyWrite())return;activeBinder().customColor=hex(e.target.value);persist();render();});
- $('fxRate').addEventListener('change',e=>{if(denyWrite()){e.target.value=fx||'';return;}fx=Math.max(0,Number(e.target.value)||0);localStorage.setItem('cardfolio-fx',String(fx));render();});
  $('clearCover').addEventListener('click',()=>{if(denyWrite())return;activeBinder().coverImage='';persist();render();});
  $('coverUpload').addEventListener('change',e=>{if(denyWrite())return;const file=e.target.files?.[0],b=activeBinder();if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10000000){toast('Use JPG, PNG ou WebP de até 10 MB.','error');return;}const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{if(img.width*img.height>40000000){toast('Imagem excede 40 megapixels.','error');return;}const canvas=document.createElement('canvas'),scale=Math.min(1,900/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);const data=coverImage(canvas.toDataURL('image/jpeg',.75));if(!data){toast('Imagem muito grande.','error');return;}if(denyWrite())return;b.coverImage=data;persist();render();};img.onerror=()=>toast('Imagem inválida.','error');img.src=reader.result;};reader.readAsDataURL(file);e.target.value='';});
- if(typeof fetch==='function'&&!fx)fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=BRL').then(r=>r.json()).then(d=>{if(d.rates?.BRL>0&&!fx){fx=d.rates.BRL;localStorage.setItem('cardfolio-fx',String(fx));render();}}).catch(()=>{});
+ void refreshFx();window.addEventListener('focus',()=>void refreshFx());window.addEventListener('online',()=>void refreshFx());
 
   $('newBinderButton').addEventListener('click',()=>openBinder('create'));
   $('renameBinderButton').addEventListener('click',()=>openBinder('edit'));
@@ -378,7 +381,8 @@ function setupEvents(){
   $('binderQuery').addEventListener('focus',binderSearch);
   $('binderQuery').addEventListener('keydown',e=>{if(e.key==='Escape'){$('binderSearchResults').hidden=true;e.stopPropagation();}if(e.key==='Enter'){const h=$('binderSearchResults').querySelector('[data-binder-hit]');if(h){e.preventDefault();jumpBinderHit(Number(h.dataset.binderHit));}}});
   $('binderSearchResults').addEventListener('click',e=>{const h=e.target.closest('[data-binder-hit]');if(h)jumpBinderHit(Number(h.dataset.binderHit));});
-  $('pageJump').addEventListener('change',e=>{const v=Number(e.target.value);if(!animating&&Number.isInteger(v)&&v>=1&&v<=activeBinder().slots.length/perPage(activeBinder())){spreadIndex=Math.floor((v-1)/viewPages);render();}});
+  function goPage(v){const b=activeBinder(),max=b.slots.length/perPage(b);if(animating)return;if(!Number.isInteger(v)||v<1||v>max){render();return;}$('pageJump').value=String(v);spreadIndex=Math.floor((v-1)/viewPages);hidePreview();render();}
+  $('pageJump').addEventListener('change',e=>goPage(Number(e.target.value)));$('pageJump').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();goPage(Number(e.target.value));}});$('pageMinus').addEventListener('click',()=>goPage(Number($('pageJump').value)-1));$('pagePlus').addEventListener('click',()=>goPage(Number($('pageJump').value)+1));
   document.addEventListener('click',e=>{if(!e.target.closest('#binderSearch'))$('binderSearchResults').hidden=true;});
   $('addCardButton').addEventListener('click',()=>openAdd());
 

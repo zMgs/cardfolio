@@ -225,3 +225,10 @@ Indicador responsivo, sincronização manual e consulta remota a cada 15 segundo
 - Busca contextual no cabeçalho, grades variáveis, uma/duas páginas, modo tela cheia, remoção segura de páginas vazias.
 - Formato de coleção v2 com proteção de downgrade, compatibilidade de importação v1 e Smart Merge conservador.
 - Próximo: homologação, revisão de design com o usuário, V10 (perfil público e compartilhamento), publicação ampla após aprovação.
+
+## V9.1.0 — Design Pass
+- [x] V9.0.9: usuário confirmou funcionamento das novas funcionalidades; sem checklist individual novo.
+- [x] Polimento: marca Cardfólio, avatar, créditos MYP, Wishlist no rodapé, ferramentas avançadas, backup no fichário, subtotal BRL completo, paginação, cor, capa e câmbio automático.
+- [ ] Homologação em produção (inclui WebGL, FX real e perfil autenticado).
+- [ ] Revisão de segurança e acesso para beta fechado (até 10 convidados); sem considerar OAuth em modo teste como restrição de cadastro por e-mail.
+- [ ] Design geral aprovado pelo usuário, V10 com perfil/compartilhamento opcional privado por padrão, documentação e release. API MYP nacional aguarda autorização e não bloqueia beta.
