@@ -32,13 +32,27 @@ with sync_playwright() as p:
     btn=page.locator('#'+i);btn.hover();page.wait_for_timeout(200);assert btn.evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(54, 46, 84)'
   page.keyboard.press('Escape');assert page.locator('#cloudSync').is_hidden()
   page.evaluate("chooseBinder('binder-main')");page.locator('#viewPages').select_option('2');page.evaluate('addPages()');page.locator('#pageJump').fill('1');page.locator('#pageJump').press('Enter')
-  for n in (2,3,4,5):
+  for n in (3,5):
    page.locator('#pagePlus').click();assert page.locator('#pageJump').input_value()==str(n);assert page.evaluate('spreadIndex')==(n-1)//2
-  for n in (4,3,2,1):
+  for n in (3,1):
    page.locator('#pageMinus').click();assert page.locator('#pageJump').input_value()==str(n)
-  page.locator('#pageJump').fill('4');page.locator('#pageJump').press('Enter');assert page.evaluate('spreadIndex')==1
-  page.locator('#pageJump').press('ArrowUp');page.locator('#pageJump').press('Enter');assert page.locator('#pageJump').input_value()=='5'
-  page.locator('#viewPages').select_option('1');page.locator('#pageJump').fill('1');page.locator('#pageJump').press('Enter');page.locator('#pagePlus').click();assert page.evaluate('spreadIndex')==1
+  assert page.locator('#pageMinus').is_disabled()
+  page.locator('#pageJump').fill('4');page.locator('#pageJump').press('Enter');assert page.evaluate('spreadIndex')==1;assert page.locator('#pageJump').input_value()=='4'
+  page.locator('#pageJump').press('ArrowUp');assert page.locator('#pageJump').input_value()=='5'
+  page.locator('#pageJump').press('ArrowDown');assert page.locator('#pageJump').input_value()=='3'
+  # Even and odd final page counts: arrows stop at visible boundaries, including a one-page tail.
+  for count in (6,7):
+   page.evaluate(f'activeBinder().slots=Array.from({{length:{count}*perPage(activeBinder())}},()=>null);render()')
+   page.locator('#pageJump').fill(str(count));page.locator('#pageJump').press('Enter');assert page.locator('#pagePlus').is_disabled()
+   page.locator('#pageMinus').click();assert page.locator('#pageJump').input_value()==str(2*((count-1)//2-1)+1)
+   page.locator('#pagePlus').click();assert page.locator('#pageJump').input_value()==str(2*((count-1)//2)+1);assert page.locator('#pagePlus').is_disabled()
+  page.locator('#viewPages').select_option('1');page.locator('#pageJump').fill('1');page.locator('#pageJump').press('Enter')
+  for n in (2,3):
+   page.locator('#pagePlus').click();assert page.locator('#pageJump').input_value()==str(n);assert page.evaluate('spreadIndex')==n-1
+  page.locator('#pageMinus').click();assert page.locator('#pageJump').input_value()=='2'
+  page.locator('#pageJump').press('ArrowDown');assert page.locator('#pageJump').input_value()=='1';assert page.locator('#pageMinus').is_disabled()
+  page.locator('#pageJump').fill('7');page.locator('#pageJump').press('Enter');assert page.locator('#pagePlus').is_disabled()
+  page.locator('#viewPages').select_option('2');assert page.locator('#pagePlus').is_disabled();page.locator('#pageMinus').click();assert page.locator('#pageJump').input_value()=='5'
   page.evaluate("activeBinder().slots[0]=cleanCard({name:'Teste preço',priceBrl:123456789.99});activeBinder().slots[1]=cleanCard({name:'Sem valor'});render()")
   assert '123.456.789,99' in page.locator('#metricValue').text_content();assert 'sem preço' in page.locator('#metricUnknown').text_content();assert '…' not in page.locator('#metricValue').text_content()
   page.locator('#customColor').fill('#aa33bb');assert page.evaluate('activeBinder().customColor')=='#aa33bb';assert page.locator('#customSwatch').evaluate('e=>e.classList.contains("selected")')
