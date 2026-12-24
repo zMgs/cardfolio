@@ -1,0 +1,39 @@
+-- Run with sharing disabled, in ONE batch; all test mutations rolled back.
+BEGIN;
+DO $test$
+DECLARE a uuid; b uuid; bid text:='card-preview-test-'||gen_random_uuid()::text; cid text:='card-one'; rev bigint; r jsonb; t uuid; rejected boolean; fixture jsonb; source text;
+ jpg1 text:='/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDlaKKK+dP2Y//Z';
+ jpg2 text:='/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDzCiiiv2Y84//Z';
+BEGIN
+ IF public.cardfolio_share_enabled_v10() THEN RAISE EXCEPTION 'Disable sharing before test'; END IF;
+ SELECT l.user_id INTO a FROM public.cardfolio_libraries l JOIN auth.users u ON u.id=l.user_id WHERE u.email_confirmed_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.cardfolio_account_deletions d WHERE d.user_id=u.id) ORDER BY l.user_id LIMIT 1;
+ SELECT l.user_id INTO b FROM public.cardfolio_libraries l JOIN auth.users u ON u.id=l.user_id WHERE u.email_confirmed_at IS NOT NULL AND l.user_id<>a AND NOT EXISTS(SELECT 1 FROM public.cardfolio_account_deletions d WHERE d.user_id=u.id) ORDER BY l.user_id LIMIT 1;
+ IF a IS NULL OR b IS NULL THEN RAISE EXCEPTION 'Need two verified accounts with saved libraries'; END IF;
+ source:=encode(sha256(decode(jpg1,'base64')),'hex');
+ IF public.cardfolio_card_source_v10(jsonb_build_object('imageLarge','cf-image:v1:'||a::text||'/cards/'||source||'.jpg'),a) IS DISTINCT FROM source OR public.cardfolio_card_source_v10(jsonb_build_object('imageLarge','cf-image:v1:'||b::text||'/cards/'||source||'.jpg'),a) IS NOT NULL THEN RAISE EXCEPTION 'Storage source check failed'; END IF;
+ fixture:=jsonb_build_object('version',2,'activeBinderId',bid,'binders',jsonb_build_array(jsonb_build_object('id',bid,'name','Preview test','gridSize',1,'color','violet','slots',jsonb_build_array(jsonb_build_object('id',cid,'name','Fixture','imageLarge','data:image/jpeg;base64,'||jpg1,'priceBrl',20,'acquisitionBrl',10),NULL::jsonb))));
+ UPDATE public.cardfolio_libraries SET library=fixture WHERE user_id=a RETURNING revision INTO rev;
+ UPDATE public.cardfolio_sharing_control SET enabled=true WHERE singleton;
+ PERFORM set_config('request.jwt.claim.sub',a::text,true);PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);EXECUTE 'set local role authenticated';
+ r:=public.cardfolio_sharing_owner_v10('publish',bid,'link',false,NULL,rev);SELECT (x->>'token')::uuid INTO t FROM jsonb_array_elements(r->'shares') x WHERE x->>'binderId'=bid;
+ r:=public.cardfolio_sharing_read_v10('binder',t);IF r IS NULL OR r#>'{slots,0,cardPreview}' IS NOT NULL OR r#>'{slots,1}' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'Default privacy failed'; END IF;
+ rejected:=false;BEGIN PERFORM public.cardfolio_card_preview_owner_v10('publish',bid,cid,rev-1,source,jpg1);EXCEPTION WHEN raise_exception THEN rejected:=true;END;IF NOT rejected THEN RAISE EXCEPTION 'Stale revision accepted'; END IF;
+ rejected:=false;BEGIN PERFORM public.cardfolio_card_preview_owner_v10('publish',bid,cid,rev,repeat('a',64),jpg1);EXCEPTION WHEN raise_exception THEN rejected:=true;END;IF NOT rejected THEN RAISE EXCEPTION 'Wrong source accepted'; END IF;
+ PERFORM public.cardfolio_card_preview_owner_v10('publish',bid,cid,rev,source,jpg1);
+ EXECUTE 'reset role';PERFORM set_config('request.jwt.claim.sub','',true);PERFORM set_config('request.jwt.claims','{"role":"anon"}',true);EXECUTE 'set local role anon';
+ r:=public.cardfolio_sharing_read_v10('binder',t);IF r#>>'{slots,0,cardPreview}' IS DISTINCT FROM jpg1 OR r#>'{slots,1}' IS DISTINCT FROM 'null'::jsonb OR r#>'{slots,0,price}' IS NOT NULL OR r::text ~ '(source_key|acquisitionBrl|cf-image:v1|data:image)' THEN RAISE EXCEPTION 'Projection boundary failed'; END IF;
+ rejected:=false;BEGIN PERFORM public.cardfolio_card_preview_owner_v10('status');EXCEPTION WHEN insufficient_privilege THEN rejected:=true;END;IF NOT rejected THEN RAISE EXCEPTION 'Anonymous owner access'; END IF;
+ EXECUTE 'reset role';PERFORM set_config('request.jwt.claim.sub',b::text,true);PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated')::text,true);EXECUTE 'set local role authenticated';
+ PERFORM public.cardfolio_card_preview_owner_v10('revoke',bid,cid);IF public.cardfolio_sharing_read_v10('binder',t)#>>'{slots,0,cardPreview}' IS DISTINCT FROM jpg1 THEN RAISE EXCEPTION 'Cross account revoke'; END IF;
+ EXECUTE 'reset role';UPDATE public.cardfolio_libraries SET library=jsonb_set(fixture,'{binders,0,slots,0,imageLarge}',to_jsonb('data:image/jpeg;base64,'||jpg2)) WHERE user_id=a RETURNING revision INTO rev;
+ IF public.cardfolio_sharing_read_v10('binder',t)#>'{slots,0,cardPreview}' IS NOT NULL OR EXISTS(SELECT 1 FROM public.cardfolio_shared_card_previews WHERE user_id=a AND binder_id=bid) THEN RAISE EXCEPTION 'Old image retained'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',a::text,true);PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);EXECUTE 'set local role authenticated';
+ PERFORM public.cardfolio_card_preview_owner_v10('publish',bid,cid,rev,encode(sha256(decode(jpg2,'base64')),'hex'),jpg2);
+ PERFORM public.cardfolio_card_preview_owner_v10('revoke_binder',bid);IF public.cardfolio_sharing_read_v10('binder',t)#>'{slots,0,cardPreview}' IS NOT NULL THEN RAISE EXCEPTION 'Revoke preview failed'; END IF;
+ PERFORM public.cardfolio_card_preview_owner_v10('publish',bid,cid,rev,encode(sha256(decode(jpg2,'base64')),'hex'),jpg2);
+ EXECUTE 'reset role';UPDATE public.cardfolio_sharing_control SET enabled=false WHERE singleton;IF public.cardfolio_sharing_read_v10('binder',t) IS NOT NULL THEN RAISE EXCEPTION 'Central switch failed'; END IF;
+ UPDATE public.cardfolio_sharing_control SET enabled=true WHERE singleton;EXECUTE 'set local role authenticated';PERFORM public.cardfolio_sharing_owner_v10('revoke',bid);
+ EXECUTE 'reset role';IF EXISTS(SELECT 1 FROM public.cardfolio_shared_card_previews WHERE user_id=a AND binder_id=bid) OR public.cardfolio_sharing_read_v10('binder',t) IS NOT NULL THEN RAISE EXCEPTION 'Cascade failed'; END IF;
+END $test$;
+ROLLBACK;
+SELECT 'PASS: consent, source hash, stale revision, private projection, cross-account isolation, image replacement, revocation, central switch; rolled back' AS result;
