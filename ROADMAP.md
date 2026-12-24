@@ -1,3 +1,8 @@
+# V10.0.3 — Shared Custom Covers
+
+- Explicit cover consent and bounded derivative; privacy by default; automatic refresh after owner sync; old cover invalidation and revocation.
+- Pending: SQL audit, isolation and real profile testing; final security review and closed beta.
+
 # V10.0.2 — Public Binder Cards
 
 - Vitrine de fichários fechados, resumo e valores condicionados à autorização. Miniatura de catálogo, sem publicar capas privadas. Homologação pendente.

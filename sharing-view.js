@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id);
 const tokenPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const hosts=new Set(['cards.scryfall.io','assets.tcgdex.net','images.ygoprodeck.com','images.apitcg.com','tcgplayer-cdn.tcgplayer.com','product-images.tcgplayer.com','optcgapi.com','www.optcgapi.com','world.digimoncard.com','images.digimoncard.io','cdn.lorcana-api.com','api.lorcana-api.com','lorcana-api.com','en.onepiece-cardgame.com','www.onepiece-cardgame.com','onepiece-cardgame.com']);
 export function safeCatalogImage(v){if(typeof v!=='string'||v.length>512||v.includes('..'))return '';try{const u=new URL(v);return u.protocol==='https:'&&hosts.has(u.hostname)&&!u.port&&!u.username&&!u.password&&!u.search&&!u.hash&&/^\/[A-Za-z0-9_./-]+\.(jpg|jpeg|png|webp)$/.test(u.pathname)?u.href:'';}catch{return '';}}
+export function safeCoverPreview(v){return typeof v==='string'&&v.length>=16&&v.length<=32000&&v.length%4===0&&/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(v)?'data:image/jpeg;base64,'+v:'';}
 export function parseShareHash(hash){const q=new URLSearchParams(hash.slice(1));const entries=[...q];if(entries.length!==1)return null;const [[k,token]]=entries;return ['p','f'].includes(k)&&tokenPattern.test(token)?{kind:k==='p'?'profile':'binder',token}:null;}
 export function pageRange(page,mode,count){const start=Math.max(0,Math.min(Math.floor(page/mode)*mode,Math.floor((count-1)/mode)*mode));return {start,end:Math.min(count,start+mode)};}
 export function normalize(s){return String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
@@ -26,7 +27,9 @@ function shelfCard(b){
  const book=make('div',null,'public-closed-book'),window=make('div',null,'public-cover-window');
  const fallback=make('span','CF','public-cover-monogram');window.append(fallback);
  const src=safeCatalogImage(b.previewImage);if(src){const im=make('img');im.alt='';im.loading='lazy';im.referrerPolicy='no-referrer';im.onerror=()=>im.remove();im.src=src;window.append(im);}
- book.append(window,make('span','CARDFÓLIO','public-cover-brand'));cover.append(book);
+ book.append(window,make('span','CARDFÓLIO','public-cover-brand'));
+ const custom=safeCoverPreview(b.coverPreview);if(custom){const im=make('img',null,'public-custom-cover');im.alt='';im.loading='lazy';im.decoding='async';im.onerror=()=>im.remove();im.src=custom;book.append(im);}
+ cover.append(book);
  const info=make('div',null,'public-shelf-info');info.append(make('h2',name));
  const meta=make('div',null,'public-shelf-meta');
  if(Number.isInteger(b.cardCount)&&b.cardCount>=0)meta.append(make('span',b.cardCount+' '+(b.cardCount===1?'carta':'cartas')));

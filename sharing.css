@@ -19,3 +19,8 @@
 .public-shelf-price{display:grid;gap:4px;padding-top:10px;border-top:1px solid #35384c;overflow-wrap:anywhere}.public-shelf-price strong{color:#a9f1cf;font-size:15px;font-weight:650;line-height:1.45}
 .public-shelf-open{margin-top:auto;padding-top:5px;color:#c9baff;font-size:13px;font-weight:700}
 @media(max-width:520px){.public-profile-list{grid-template-columns:1fr;gap:12px}.public-profile-list .public-shelf-card{max-width:none;grid-template-columns:minmax(98px,36%) minmax(0,1fr);grid-template-rows:1fr}.public-shelf-cover{min-height:150px;padding:12px;border-bottom:0;border-right:1px solid #34394b}.public-closed-book{width:min(82px,100%)}.public-shelf-info{padding:12px;gap:8px}.public-shelf-info h2{font-size:16px}.public-shelf-price strong{font-size:13px}}
+
+/* V10.0.3: consented miniature over the full front cover; existing art remains fallback. */
+.share-cover-settings{display:grid;gap:12px;padding:14px;border:1px solid #34394b;border-radius:12px;background:#171b29}
+.public-closed-book>.public-custom-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;z-index:1;background:var(--shelf-color)}
+.public-closed-book:before{z-index:2;pointer-events:none}

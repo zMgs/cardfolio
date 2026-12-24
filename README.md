@@ -1,3 +1,11 @@
+# V10.0.3 — Shared Custom Covers
+
+- Run `supabase/031_shared_custom_covers.sql` then `032_shared_covers_isolation_test.sql` with sharing disabled; the second rolls back all changes. Do not deploy if either fails.
+- In the public binder sharing modal, save visibility as public, then explicitly authorize the cover. This includes future covers; every binder starts without consent.
+- A local canvas produces a small JPEG (≤32,000 base64 characters), stored in a separate private SQL table. Only the current derivative is returned in the authorized public profile RPC. No private Storage URLs, new bucket or admin key. An original change invalidates the derivative at commit. The owner app refreshes it after successful sync; failures fall back to catalog art/colored binder, retry on subsequent sync. No background server task. Revocation, unlisting, binder/account deletion cascade; prior copies remain outside our control.
+- Public card art and price controls are unchanged. Older clients cannot create cover consent; unlisting through them also removes it.
+- On emergency, disable `cardfolio_sharing_control` and reload the profile. Back up before migrations. SQL real execution required.
+
 # V10.0.2 — Public Binder Cards
 
 Execute `supabase/030_public_binder_cards.sql` integralmente (PASS esperado) antes de publicar. Perfil público com fichários fechados, cor da capa, primeira imagem de catálogo autorizada como miniatura, contagem de cartas reais e páginas, formato e subtotal opcional. Capas/avatares personalizados permanecem privados. Valores BRL e USD separados; cartas sem preço explicitadas. A leitura do perfil usa a mesma projeção de cartas da leitura individual; fichários não listados continuam fora do perfil. Nenhum novo grant de tabela, token, variável ou chave. Teste SQL real pendente; testes JS e navegador usam RPC simulada.
