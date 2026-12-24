@@ -1,3 +1,4 @@
+const {directive}=require('./csp-test-utils');
 const assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path'), vm=require('node:vm');
 const root=path.join(__dirname,'..'), child=process.argv[2]||path.join(root,'..','Cardfolio_MYP_Widget_V1_1');
 const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
@@ -17,7 +18,7 @@ send(WIDGET,frame.contentWindow,msg(2));assert.equal(frame.style.height,'48px');
 assert(!frame.sandbox.includes('allow-top-navigation'));
 const config=r=>JSON.parse(fs.readFileSync(path.join(r,'vercel.json'),'utf8')).headers[0].headers;
 const policy=r=>config(r).find(h=>h.key==='Content-Security-Policy').value;
-assert(policy(root).includes('frame-src '+WIDGET));assert(policy(root).includes("frame-ancestors 'self'"));assert(!policy(root).includes('https://mypcards.com'));assert(policy(child).includes('frame-ancestors '+PARENT));assert(!config(child).some(h=>h.key==='X-Frame-Options'));
+assert.deepEqual(directive(policy(root),'frame-src'),[WIDGET,'https://docs.google.com']);assert.deepEqual(directive(policy(root),'frame-ancestors'),["'self'"]);assert(!policy(root).split(/[;\s]+/).includes('https://mypcards.com'));assert.deepEqual(directive(policy(child),'frame-ancestors'),[PARENT]);assert(!config(child).some(h=>h.key==='X-Frame-Options'));
 const code=fs.readFileSync(path.join(child,'widget.js'),'utf8');
 function run(search){const host={childNodes:[],setAttribute(k,v){this[k]=v}},status={},scripts=[];class Observer{observe(){}disconnect(){}};const messages=[],parent={postMessage:(data,origin)=>messages.push({data,origin})},window={addEventListener(){}};vm.runInNewContext(code,{parent,window,ResizeObserver:Observer,document:{getElementById:id=>id==='widget'?host:status,createElement:()=>({}),body:{appendChild:s=>scripts.push(s),getBoundingClientRect:()=>({height:132.3})}},location:{search},URLSearchParams,MutationObserver:Observer,setTimeout:()=>1,clearTimeout:()=>{}});return {host,status,scripts,messages};}
 let valid=run('?id=65127');assert.equal(valid.messages[0].origin,PARENT);assert.equal(valid.messages[0].data.height,133);assert.equal(valid.host['data-myp-carta'],'65127');assert.equal(valid.scripts[0].src,'https://mypcards.com/js/embed.js');assert.equal(run('?id=bad').scripts.length,0);assert.equal(run('?id=9007199254740992').scripts.length,0);assert.equal(run('?id=0').scripts.length,0);valid.scripts[0].onerror();assert.match(valid.status.textContent,/indisponível/);

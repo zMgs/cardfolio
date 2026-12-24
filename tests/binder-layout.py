@@ -1,5 +1,6 @@
 """Real HTML/CSS and app.js, offline Chromium; no external APIs or WebGL."""
 from pathlib import Path
+from html_fixture import fixture_html
 import re,shutil
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
@@ -8,7 +9,7 @@ with sync_playwright() as p:
  for width in (320,375,768,1280):
   page=browser.new_page(viewport={'width':width,'height':800},has_touch=width<=768,is_mobile=width<=768);page.set_default_timeout(4000)
   errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-  html=(root/'index.html').read_text();html=re.sub(r'<script\b[^>]*>.*?</script>','',html,flags=re.S);html=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>','',html);html=re.sub(r'<link\b[^>]*>','',html);page.set_content(html)
+  html=(root/'index.html').read_text();html=fixture_html(html);page.set_content(html)
   page.add_style_tag(content=(root/'styles.css').read_text()+'\n'+(root/'auth.css').read_text())
   page.evaluate("""()=>{const store={};Object.defineProperty(window,'localStorage',{value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=v}});window.confirm=()=>true;window.fetch=async()=>{throw Error('offline')};}""")
   page.add_script_tag(content=(root/'modal-scroll.js').read_text());page.add_script_tag(content=(root/'app.js').read_text());page.evaluate("document.getElementById('cloudGate').hidden=true;document.body.classList.remove('cloud-loading')")

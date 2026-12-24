@@ -1,5 +1,6 @@
 """Real card-detail markup and CSS in Chromium, simulated external services; no WebGL."""
 from pathlib import Path
+from html_fixture import fixture_html
 import re, shutil
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
@@ -12,9 +13,7 @@ with sync_playwright() as p:
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.route('https://cardfolio-myp-widget.vercel.app/**',lambda route:route.fulfill(status=200,content_type='text/html',body='<html><body>Widget simulado MYP Cards</body></html>'))
         html=(root/'index.html').read_text()
-        html=re.sub(r'<script\b[^>]*>.*?</script>','',html,flags=re.S)
-        html=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>','',html)
-        html=re.sub(r'<link\b[^>]*>','',html)
+        html=fixture_html(html)
         page.set_content(html)
         page.add_style_tag(content=(root/'styles.css').read_text()+'\n'+(root/'auth.css').read_text())
         page.evaluate("""()=>{const store={'cardfolio-fx':'5.00'};Object.defineProperty(window,'localStorage',{value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=v}});window.fetch=async()=>({ok:true,json:async()=>({date:'2026-12-22',rates:{BRL:5.75}})});}""")

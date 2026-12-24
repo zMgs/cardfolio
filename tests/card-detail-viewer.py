@@ -1,5 +1,6 @@
 """Real card viewer with local test artwork, sticky scrolling and mobile layout; simulated services."""
 from pathlib import Path
+from html_fixture import fixture_html
 import re, shutil
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
@@ -13,9 +14,7 @@ with sync_playwright() as p:
         page.route('https://example.com/card.svg',lambda route:route.fulfill(status=200,content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="488" height="680"><rect width="488" height="680" rx="20" fill="#8b7daf"/><rect x="20" y="20" width="448" height="640" rx="15" fill="#292942"/></svg>'))
         page.route('https://cardfolio-myp-widget.vercel.app/**',lambda route:route.fulfill(status=200,content_type='text/html',body='<html><body>Widget simulado MYP Cards</body></html>'))
         html=(root/'index.html').read_text()
-        html=re.sub(r'<script\b[^>]*>.*?</script>','',html,flags=re.S)
-        html=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>','',html)
-        html=re.sub(r'<link\b[^>]*>','',html)
+        html=fixture_html(html)
         page.set_content(html)
         page.add_style_tag(content=(root/'styles.css').read_text()+'\n'+(root/'auth.css').read_text())
         page.evaluate("""()=>{const store={'cardfolio-fx':'5.00'};Object.defineProperty(window,'localStorage',{value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=v}});window.fetch=async()=>({ok:true,json:async()=>({date:'2026-12-22',rates:{BRL:5.75}})});}""")

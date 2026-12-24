@@ -1,5 +1,6 @@
 """Production beta HTML, CSS and module in Chromium; config simulated, no mail sent."""
 from pathlib import Path
+from html_fixture import fixture_html
 import base64,re,shutil
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
@@ -10,9 +11,7 @@ def load(page,file,cfg):
     html=(root/file).read_text()
     # Local test environment blocks navigation to localhost; fixture uses real markup,
     # CSS and module code via data URLs. Production CSP is not evaluated here.
-    html=re.sub(r'<script\b[^>]*>.*?</script>','',html,flags=re.S)
-    html=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>','',html)
-    html=re.sub(r'<link\b[^>]*>','',html)
+    html=fixture_html(html)
     page.set_content(html)
     page.add_style_tag(content=(root/'beta.css').read_text())
     code=module_url(info.replace('./beta-config.js?v=10.2.0',module_url(cfg)).replace('./feedback-config.js?v=10.2.2',module_url("export const feedbackFormURL='https://docs.google.com/forms/d/e/1FAIpQLTestFixture123456/viewform';")))
