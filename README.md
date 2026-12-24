@@ -1,3 +1,9 @@
+# V10.0.2 — Public Binder Cards
+
+Execute `supabase/030_public_binder_cards.sql` integralmente (PASS esperado) antes de publicar. Perfil público com fichários fechados, cor da capa, primeira imagem de catálogo autorizada como miniatura, contagem de cartas reais e páginas, formato e subtotal opcional. Capas/avatares personalizados permanecem privados. Valores BRL e USD separados; cartas sem preço explicitadas. A leitura do perfil usa a mesma projeção de cartas da leitura individual; fichários não listados continuam fora do perfil. Nenhum novo grant de tabela, token, variável ou chave. Teste SQL real pendente; testes JS e navegador usam RPC simulada.
+
+---
+
 # V10.0.1 — Sharing Image Fix
 
 Execute `supabase/028_sharing_catalog_images.sql` integralmente (PASS esperado); ela mantém as permissões e apenas normaliza o sufixo numérico de URLs Scryfall. `029_sharing_image_diagnostic.sql` é diagnóstico opcional, somente leitura, sem tokens. Publique os arquivos alterados, atualize o link e selecione explicitamente “Exibir no perfil público” para listar o fichário; links não listados continuam ocultos. Fotos privadas e URLs com credenciais continuam bloqueadas. O SQL precisa ser validado no Supabase real.

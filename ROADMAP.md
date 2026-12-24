@@ -1,3 +1,10 @@
+# V10.0.2 — Public Binder Cards
+
+- Vitrine de fichários fechados, resumo e valores condicionados à autorização. Miniatura de catálogo, sem publicar capas privadas. Homologação pendente.
+- Próximas etapas: homologação integral V10, revisão de segurança e beta fechado.
+
+---
+
 # V10.0.1 — Correção do compartilhamento
 
 - Normalização de URLs Scryfall; distinção de visibilidade explícita; diagnóstico de imagens. Homologação real pendente.
