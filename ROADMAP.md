@@ -291,3 +291,13 @@ Orçamento compartilhado das rotas de catálogo, token de escopo restrito, quota
 ## V10.1.1 — Social Password Recovery
 
 Permite solicitar o link de recuperação para a própria conta com e-mail confirmado, inclusive contas exclusivamente Google. A identidade `email` não é prova de existência de senha. Mantém a recuperação existente, os bloqueios durante exclusão e o UUID da conta. Nenhuma migração ou nova credencial. Validar envio real, definição de senha, login por senha e Google na mesma conta e preservação da coleção antes de homologar.
+
+## V10.2.0 — Closed Beta Release
+
+- [x] Código da lista de convites, hook, auditoria e operação administrativa.
+- [x] Páginas de termos, privacidade e ajuda (minutas) + configuração de contato.
+- [ ] SQL e hook homologados no Supabase real, cadastro permitido/negado por Google e senha.
+- [ ] Identidade do responsável, contato e revisão das minutas/aceite.
+- [ ] Firewall, deployments antigos, revisão de credenciais, Auth e consumo.
+- [ ] Beta fechado (até dez novos endereços convidados) e monitoramento.
+- [ ] API MYP Cards autorizada externamente; não bloqueia beta.

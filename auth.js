@@ -32,6 +32,7 @@ function render(next=mode){
   $('accountButton').setAttribute('aria-label','Minha conta');
   $('accountNotice').textContent=(signed?`Conectado como ${session.user.email||'usuário'}. `:'')+(signed?'Sua coleção pertence a esta conta.':'O modo visitante mantém uma coleção local independente.');
   $('accountTabs').hidden=signed||change;
+  $('betaInviteNotice').hidden=signed||change||reset;
   $('accountLogin').setAttribute('aria-pressed',String(mode==='login'));
   $('accountRegister').setAttribute('aria-pressed',String(register));
   form.hidden=signed;
@@ -134,7 +135,7 @@ form.addEventListener('submit',e=>{e.preventDefault();run(async()=>{
   if((mode==='register'||mode==='change')&&(password.length<8||password!==fields.confirm.value)){message('Use pelo menos 8 caracteres e confirme a mesma senha.');return;}
   if(mode==='register'){
     const name=fields.name.value.trim();if(!name){message('Informe seu nome.');return;}
-    const {data,error}=await client.auth.signUp({email,password,options:{data:{name},emailRedirectTo:redirect}});if(error)throw error;
+    const {data,error}=await client.auth.signUp({email,password,options:{data:{name},emailRedirectTo:redirect}});if(error){if(String(error.message||'').includes('Cardfolio beta: cadastro somente por convite.')){message('Cadastro disponível apenas para convidados. Confira o endereço autorizado.');return;}throw error;}
     message(data.session?'Conta criada.':'Confira seu e-mail para confirmar o cadastro.');
   }else if(mode==='reset'){
     const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:redirect});if(error)throw error;message('Se o endereço estiver cadastrado, confira seu e-mail.');
@@ -195,7 +196,7 @@ try{
           try{channel=client.channel('cardfolio-library-'+id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'cardfolio_libraries',filter:'user_id=eq.'+id},()=>{if(identity===id)void sync();}).subscribe(status=>{if(status==='SUBSCRIBED'&&identity===id)void sync();});}catch{ /* periodic fallback remains active */ }}
         else $('cloudStatus').textContent='Coleção local · visitante';
         unlock();
-        if(!id&&googleFailed&&!recovery){open();message('Login com Google não concluído. Tente novamente ou entre com e-mail e senha.');}
+        if(!id&&googleFailed&&!recovery){open();message('Login com Google não concluído. Para criar uma conta, use o e-mail autorizado no beta. Se já tem conta, tente novamente ou entre com e-mail e senha.');}
       }catch(e){console.warn("Cardfolio: falha de leitura",e?.code||e?.name||"unknown");fail();}
     },0);}
     render();

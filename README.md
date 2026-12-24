@@ -408,3 +408,7 @@ Orçamento compartilhado das rotas de catálogo, token de escopo restrito, quota
 ## V10.1.1 — Social Password Recovery
 
 Permite solicitar o link de recuperação para a própria conta com e-mail confirmado, inclusive contas exclusivamente Google. A identidade `email` não é prova de existência de senha. Mantém a recuperação existente, os bloqueios durante exclusão e o UUID da conta. Nenhuma migração ou nova credencial. Validar envio real, definição de senha, login por senha e Google na mesma conta e preservação da coleção antes de homologar.
+
+## V10.2.0 — Closed Beta Release (candidata)
+
+Instala allowlist privada de até dez endereços para novos cadastros via Before User Created Auth Hook, preservando usuários existentes e visitante. O hook precisa ser habilitado no painel, após `038` e `039`; a gestão de convites usa `040` somente no SQL Editor. Termos, política e feedback por e-mail são minutas até preencher `beta-config.js` e revisar. Sem nova variável de ambiente. Consulte [BETA-RELEASE.md](BETA-RELEASE.md) para instalação, segurança, aceite, testes e contingência. Não enviar convites antes das validações reais.
