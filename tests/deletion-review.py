@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 url=lambda s:'data:text/javascript;base64,'+base64.b64encode(s.encode()).decode()
 client='''export function createClient(){const u={id:'test-user',email:'test@example.test',email_confirmed_at:'now',identities:[{provider:'email'}]};const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:null})};return {auth:{onAuthStateChange(cb){cb('INITIAL_SESSION',{user:u,access_token:'fake-token'});}},from(){return q},channel(){return {on(){return this},subscribe(){return this}}}}}'''
-cloud='''export function cloudLibrary(client,bridge){return {start:async()=>{bridge.replace(bridge.guest());},dirty:()=>false,change:()=>{window.writes=(window.writes||0)+1;return true},sync:async()=>{},cleanupReady:()=>true}}'''
+cloud='''export function cloudLibrary(client,bridge){return {start:async()=>{bridge.replace(bridge.guest());},dirty:()=>false,change:()=>{window.writes=(window.writes||0)+1;return true},sync:async()=>{},cleanupReady:()=>true,revision:()=>1}}'''
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=shutil.which('chromium'),headless=True,args=['--no-sandbox'])
  for width in (375,1280):
