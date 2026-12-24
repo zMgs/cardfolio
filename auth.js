@@ -1,7 +1,8 @@
-import {accountData} from './account-data.js?v=9.0.9';
+import {sharingOwner} from './sharing-owner.js?v=10.0.0';
+import {accountData} from './account-data.js?v=10.0.0';
 import {accountCenter} from './account-center.js?v=9.1.0';
 import {googleAvailable,googleAuthorization,googleReturnFailed} from './google-auth.js?v=9.0.7';
-import {cloudLibrary} from './cloud.js?v=9.0.6';
+import {cloudLibrary} from './cloud.js?v=10.0.0';
 import {mergeLibrary} from './smart-merge.js?v=9.0.9';
 import {imageStorage} from './image-storage.js?v=9.0.6';
 import {safeStorage} from './safe-storage.js?v=9.0.6';
@@ -21,7 +22,8 @@ const redirect=location.origin+'/';
 let accountReady=false, deletionFrozen=false, deletionHardLock=false;
 const cannotCloseAccount=()=>deletionHardLock||data.working();
 const center=accountCenter({getSession:()=>session,getClient:()=>client,isReady:()=>accountReady&&!!session&&!recovery&&session.user.id===identity,isBusy:()=>busy||deletionHardLock,isReadOnly:()=>deletionFrozen,canNavigate:()=>!data.working()&&!deletionHardLock,redirect,dialog,summary:()=>window.cardfolioCloud?.summary?.()});
-const data=accountData({getSession:()=>session,getClient:()=>client,ready:()=>accountReady&&!!session&&!recovery&&session.user.id===identity,isBusy:()=>busy,canBegin:()=>accountReady&&!!cloud&&!cloud.dirty()&&!storageBusy&&!busy&&!deletionFrozen&&navigator.onLine,freeze:(locked,state)=>{deletionFrozen=locked;deletionHardLock=locked&&state!=='waiting';document.querySelector('.app-shell').inert=deletionHardLock;window.cardfolioCloud?.setReadOnly?.(locked);document.body.classList.toggle('deletion-readonly',locked);if(deletionHardLock&&!dialog.open)dialog.showModal();center.render();storageControls();},onDeleted:id=>{if(identity!==id)return;accountReady=false;deletionFrozen=true;try{sessionStorage.removeItem('cardfolio-pending-v9:'+id);localStorage.removeItem('cardfolio-auto-storage-v9:'+id);localStorage.removeItem('cardfolio-auth-v9');}catch{}session=null;location.replace(location.origin+'/');},snapshot:()=>window.cardfolioCloud?.snapshot?.(),pending:()=>!!cloud?.dirty(),dialog});
+const sharing=sharingOwner({getClient:()=>client,getSession:()=>session,ready:()=>accountReady&&!!session&&!recovery&&session.user.id===identity,canPublish:()=>accountReady&&!deletionFrozen&&!busy&&!storageBusy&&!!cloud?.cleanupReady(),getRevision:()=>cloud?.revision(),getBinders:()=>window.cardfolioCloud?.snapshot()?.binders||[],openAccount:()=>open()});
+const data=accountData({getSession:()=>session,getClient:()=>client,ready:()=>accountReady&&!!session&&!recovery&&session.user.id===identity,isBusy:()=>busy,canBegin:()=>accountReady&&!!cloud&&!cloud.dirty()&&!storageBusy&&!busy&&!deletionFrozen&&navigator.onLine,freeze:(locked,state)=>{deletionFrozen=locked;deletionHardLock=locked&&state!=='waiting';document.querySelector('.app-shell').inert=deletionHardLock;window.cardfolioCloud?.setReadOnly?.(locked);document.body.classList.toggle('deletion-readonly',locked);if(deletionHardLock&&!dialog.open)dialog.showModal();center.render();storageControls();},onDeleted:id=>{if(identity!==id)return;accountReady=false;deletionFrozen=true;try{sessionStorage.removeItem('cardfolio-pending-v9:'+id);localStorage.removeItem('cardfolio-auto-storage-v9:'+id);localStorage.removeItem('cardfolio-auth-v9');}catch{}session=null;location.replace(location.origin+'/');},snapshot:()=>window.cardfolioCloud?.snapshot?.(),pending:()=>!!cloud?.dirty(),sharingExport:()=>sharing.export(),dialog});
 const message=t=>{$('accountMessage').textContent=t;};
 function render(next=mode){
   mode=next;
@@ -181,7 +183,7 @@ try{
   window.addEventListener('beforeunload',e=>{if(cloud?.dirty()){e.preventDefault();e.returnValue='';}});
   client.auth.onAuthStateChange((event,current)=>{
     const id=current?.user?.id||null;
-    if(initialized&&id!==identity){session=current;accountReady=false;center.render();autoEnabled=false;if(event==='PASSWORD_RECOVERY'&&id){try{sessionStorage.setItem('cardfolio-recovery-v9',id);}catch{}}if(channel)void client.removeChannel(channel);document.body.classList.add('cloud-loading');gate.hidden=false;location.reload();return;}
+    if(initialized&&id!==identity){session=current;accountReady=false;sharing.reset();center.render();autoEnabled=false;if(event==='PASSWORD_RECOVERY'&&id){try{sessionStorage.setItem('cardfolio-recovery-v9',id);}catch{}}if(channel)void client.removeChannel(channel);document.body.classList.add('cloud-loading');gate.hidden=false;location.reload();return;}
     session=current;
     let resumeRecovery=false;try{resumeRecovery=!!id&&sessionStorage.getItem('cardfolio-recovery-v9')===id;sessionStorage.removeItem('cardfolio-recovery-v9');}catch{}
     if(event==='PASSWORD_RECOVERY'||resumeRecovery){recovery=true;mode='change';open();message('Escolha uma nova senha.');}

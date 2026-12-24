@@ -1,3 +1,13 @@
+# V10.0 — atualização do roadmap
+
+- V9.1.4: ponto estável homologado pelo proprietário.
+- V10.0: implementação candidata — perfis opcionais, compartilhamento não listado/listado, projeção restrita, preços opcionais, links revogáveis, visualizador HTML responsivo, controle central desligado inicialmente. Homologação SQL e produção pendentes.
+- V10.1: revisão final de segurança — dependências, credenciais, limites de APIs/Storage, cadastro automatizado, autenticação/PKCE, monitoramento e proteção de leitura pública.
+- V10.2: beta fechado para até 10 amigos; convites para e-mail e Google, política de privacidade e termos completos, documentação/backup.
+- MYP Cards API nacional: depende de autorização externa; widget preservado. Sem rede social, marketplace ou abertura ampla nesta etapa.
+
+---
+
 # Roadmap — Cardfolio
 
 ## Visão de produto

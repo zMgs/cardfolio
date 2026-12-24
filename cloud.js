@@ -93,5 +93,5 @@ export function cloudLibrary(client, ui, storage=sessionStorage, merge=null, cod
     if(!await sync()||pending||running||ui.canReplace?.()===false)return false;
     change(base);return flush();
   }
-  return {start,change,flush,sync,migrate,retry:()=>{blocked=false;return flush();},dirty:()=>!!pending||!!running,cleanupReady:(expected)=>isCurrent()&&ready&&!blocked&&!pending&&!running&&!reading&&revision!==null&&(expected==null||revision===expected)};
+  return {start,change,flush,sync,migrate,retry:()=>{blocked=false;return flush();},dirty:()=>!!pending||!!running,revision:()=>revision,cleanupReady:(expected)=>isCurrent()&&ready&&!blocked&&!pending&&!running&&!reading&&revision!==null&&(expected==null||revision===expected)};
 }
