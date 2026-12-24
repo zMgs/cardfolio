@@ -18,7 +18,7 @@ with sync_playwright() as p:
   mocks={'cloud.js':cloud,'safe-storage.js':'export function safeStorage(){return {preview:async()=>({paths:[],revision:1,bytes:0,files:0,cardsBytes:0,coversBytes:0,unusedFiles:0,eligibleFiles:0,unusedBytes:0})}}','image-storage.js':'export function imageStorage(){return {hasUnavailable:()=>false}}'}
   def module(name):
    source=mocks.get(name) or (root/name).read_text()
-   return url(re.sub(r'\./([a-z-]+\.js)\?v=[0-9.]+',lambda m:module(m[1]),source).replace('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm',url(client)))
+   return url(re.sub(r'\./([a-z-]+\.js)\?v=[0-9.]+',lambda m:module(m[1]),source).replace('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/+esm',url(client)))
   page.evaluate('async u=>{await import(u)}',module('auth.js'));page.wait_for_function("document.getElementById('cloudGate').hidden")
   def begin():
    page.locator('#accountDataSection').evaluate('(e)=>e.open=true');page.locator('#deleteSend').click();page.locator('#deleteCode').fill('123456');page.locator('#deleteConfirm').fill('EXCLUIR');page.locator('#deleteAck').check();page.locator('#deleteBegin').click();page.wait_for_function("document.body.classList.contains('deletion-readonly') && !document.getElementById('deleteCancel').disabled")
