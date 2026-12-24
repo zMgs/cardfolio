@@ -10,13 +10,13 @@ assert.match(migration,/i.email=address AND i.enabled/);
 assert.match(migration,/GRANT EXECUTE ON FUNCTION public.cardfolio_before_user_created\(jsonb\) TO supabase_auth_admin/);
 assert.match(migration,/REVOKE ALL ON FUNCTION.*FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin/);
 assert.match(migration,/RETURN jsonb_build_object\('error',jsonb_build_object\('http_code',403/);
-const audit=read('supabase/039_closed_beta_audit.sql');assert.match(audit,/SET LOCAL ROLE supabase_auth_admin/);assert.match(audit,/ROLLBACK;\s*$/);
+const audit=read('supabase/039_closed_beta_audit.sql');assert.match(audit,/ROLLBACK;/);assert(!/SET LOCAL ROLE supabase_auth_admin/i.test(audit.replace(/^--.*$/gm,'')));
 for(const file of ['index.html','compartilhar.html','beta.html','termos.html','privacidade.html']){
  const s=read(file);for(const route of ['termos.html','privacidade.html','beta.html'])assert(s.includes(route),`${file}: ${route}`);
  assert.match(s,/noindex,nofollow,noarchive/);
 }
 const cfg=read('beta-config.js');assert.match(cfg,/controllerName: ''/);assert.match(cfg,/contactEmail: ''/);assert.match(cfg,/reviewed: false/);
 const info=read('beta-info.js');assert.match(info,/betaConfig.reviewed===true/);assert(!/\bfetch\(|localStorage|sessionStorage|innerHTML/.test(info));
-assert.match(info,/encodeURIComponent\(draft\)/);assert.match(info,/submit.disabled=!ready/);
+assert.match(info,/safeFeedbackForm/);assert.match(info,/load.disabled=true/);assert.match(info,/frame.src=url/);assert(!info.includes('location.href='));
 const auth=read('auth.js');assert.match(auth,/signInWithPassword/);assert.match(auth,/signUp/);assert.match(auth,/resetPasswordForEmail/);assert.match(auth,/betaInviteNotice/);assert.match(auth,/Cadastro disponível apenas para convidados/);
-console.log('OK: closed beta SQL structure, private hook grants, links, draft default, no automatic feedback submission, auth paths preserved (static).');
+console.log('OK: closed beta SQL structure, private hook grants, links, draft default, explicit Google Forms loading; no mailto submission, auth paths preserved (static).');

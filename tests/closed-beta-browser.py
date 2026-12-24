@@ -15,7 +15,7 @@ def load(page,file,cfg):
     html=re.sub(r'<link\b[^>]*>','',html)
     page.set_content(html)
     page.add_style_tag(content=(root/'beta.css').read_text())
-    code=module_url(info.replace('./beta-config.js?v=10.2.0',module_url(cfg)))
+    code=module_url(info.replace('./beta-config.js?v=10.2.0',module_url(cfg)).replace('./feedback-config.js?v=10.2.1',module_url("export const feedbackFormURL='https://docs.google.com/forms/d/e/1FAIpQLTestFixture123456/viewform';")))
     page.evaluate('async code=>{await import(code)}',code)
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'],headless=True)
@@ -35,8 +35,9 @@ with sync_playwright() as p:
             assert page.locator('[data-beta-contact]').get_attribute('href')=='mailto:teste@example.invalid'
             if file=='beta.html':
                 assert page.locator('#betaSend').is_enabled()
-                page.locator('textarea').fill('curto');assert not page.locator('textarea').evaluate('(e)=>e.checkValidity()')
-                page.locator('textarea').fill('Relato de teste sem dados privados.');assert page.locator('textarea').evaluate('(e)=>e.checkValidity()')
+                assert page.locator('#betaFormFrame').get_attribute('src') is None
+                page.locator('#betaSend').click();assert page.locator('#betaFormFrame').get_attribute('src').endswith('/viewform?embedded=true')
+                assert page.locator('#betaFormLink').is_visible()
             else: assert page.locator('[data-beta-controller]').inner_text()=='Responsável de teste'
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             page.close()
