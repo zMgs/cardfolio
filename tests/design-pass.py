@@ -17,9 +17,20 @@ with sync_playwright() as p:
   page.wait_for_function('fx===5.75');assert page.evaluate('fxRequests')==1;page.evaluate('refreshFx()');assert page.evaluate('fxRequests')==1
   assert page.locator('#fxRate').count()==0;assert page.locator('#fxStatus').text_content().find('2026-12-22')>=0
   for i in ('importButton','exportButton'):assert page.locator('#binderSection #'+i).count()==1 and page.locator('#'+i).count()==1
+  assert page.locator('.section-actions button').evaluate_all('els=>els.map(e=>e.id)')==['addPagesButton','removePageButton','importButton','exportButton','renameBinderButton']
+  assert page.locator('.brand-word').text_content()=='Cardfólio'
+  assert page.locator('.brand-accent').evaluate('e=>getComputedStyle(e,"::after").content')=='"o"'
+  boxes=[page.locator('#'+i).bounding_box() for i in ('accountButton','collectionButton','addCardButton')]
+  assert max(b['width'] for b in boxes)-min(b['width'] for b in boxes)<1,boxes
+  assert max(b['height'] for b in boxes)-min(b['height'] for b in boxes)<1,boxes
+  assert page.locator('.footer-credits').bounding_box()['y']>page.locator('.footer-tagline').bounding_box()['y'], 'credits should be below tagline'
   assert page.locator('footer #wishlistLink').count()==1;assert 'MYP Cards' in page.locator('footer').text_content()
   page.evaluate("document.getElementById('cloudSync').hidden=false;document.getElementById('cloudImagesMigrate').hidden=false")
-  assert page.locator('#cloudSync').is_hidden();page.locator('#advancedTools summary').click();assert page.locator('#cloudSync').is_visible() and page.locator('#cloudImagesMigrate').is_visible();page.keyboard.press('Escape');assert page.locator('#cloudSync').is_hidden()
+  assert page.locator('#cloudSync').is_hidden();page.locator('#advancedTools summary').click();assert page.locator('#cloudSync').is_visible() and page.locator('#cloudImagesMigrate').is_visible()
+  if width>=768:
+   for i in ('cloudSync','cloudImagesMigrate'):
+    btn=page.locator('#'+i);btn.hover();page.wait_for_timeout(200);assert btn.evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(54, 46, 84)'
+  page.keyboard.press('Escape');assert page.locator('#cloudSync').is_hidden()
   page.evaluate("chooseBinder('binder-main')");page.locator('#viewPages').select_option('2');page.evaluate('addPages()');page.locator('#pageJump').fill('1');page.locator('#pageJump').press('Enter')
   for n in (2,3,4,5):
    page.locator('#pagePlus').click();assert page.locator('#pageJump').input_value()==str(n);assert page.evaluate('spreadIndex')==(n-1)//2
