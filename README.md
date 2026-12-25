@@ -421,3 +421,6 @@ Em telas estreitas ou dispositivos com ponteiro coarse, o feedback abre diretame
 
 ## V10.2.3 — Imagens por URL no fichário 3D
 O relay de imagens agora permite o diretório público `repositorio.sbrauble.com/arquivos/in/pokemon_bkp/cd/` para arquivos JPEG, PNG e WebP, preservando os limites e bloqueios existentes. O fichário 3D já usa esse relay quando o carregamento CORS direto falha. URLs externas de outros domínios sem CORS podem exigir upload manual; não há proxy genérico. Nenhuma alteração na autorização de compartilhamento público ou no Storage. Validar a URL real em produção após deploy; testes locais usam respostas simuladas.
+
+## V10.2.6 — Domain Migration
+Domínio oficial: https://cardfoliotcg.vercel.app/. Durante a transição, https://cardfolio-vercel.vercel.app/ permanece autorizado. OAuth retorna à origem exata que iniciou o fluxo; API de exclusão aceita somente as duas origens HTTPS exatas. O widget independente V1.2 autoriza ambas. Consulte DOMAIN-MIGRATION.md.

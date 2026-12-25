@@ -307,3 +307,5 @@ Permite solicitar o link de recuperação para a própria conta com e-mail confi
 - V10.2.2: alternativa direta ao Forms no celular e fallback sempre visível no desktop; homologação real mobile pendente.
 
 - V10.2.3: correção pontual do relay de imagens Pokémon SBrauble para renderização 3D; homologação real pendente. Preparação do beta pausada a pedido do responsável.
+
+- V10.2.6 — migração de domínio: patch local; homologação real pendente. Não altera schema, permissões ou configuração de feedback.

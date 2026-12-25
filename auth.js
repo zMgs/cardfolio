@@ -1,7 +1,7 @@
 import {sharingOwner} from './sharing-owner.js?v=10.2.1';
 import {accountData} from './account-data.js?v=10.0.0';
 import {accountCenter} from './account-center.js?v=10.1.1';
-import {googleAvailable,googleAuthorization,googleReturnFailed} from './google-auth.js?v=9.0.7';
+import {googleAvailable,googleAuthorization,googleReturnFailed,googleOriginAllowed} from './google-auth.js?v=10.2.6';
 import {cloudLibrary} from './cloud.js?v=10.0.0';
 import {mergeLibrary} from './smart-merge.js?v=9.0.9';
 import {imageStorage} from './image-storage.js?v=9.0.6';
@@ -44,7 +44,7 @@ function render(next=mode){
   $('accountSubmit').textContent=change?'Salvar nova senha':reset?'Enviar link':register?'Criar conta':'Entrar';
   $('accountSubmit').disabled=!client||busy;
   $('accountReset').hidden=signed||change||reset;
-  $('accountGoogleArea').hidden=signed||change||reset||location.origin!=='https://cardfolio-vercel.vercel.app';
+  $('accountGoogleArea').hidden=signed||change||reset||!googleOriginAllowed(location.origin);
   $('accountGoogle').disabled=!googleAvailable({origin:location.origin,session,recovery,mode,busy,client});
   $('accountLogout').hidden=!session;
   $('accountLogout').disabled=busy;

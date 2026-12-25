@@ -78,7 +78,7 @@ function mypWidget(c){
  // Never allow scripts + same-origin on the authenticated application's own origin.
  const url=new URL('/',MYP_WIDGET_ORIGIN);
  if(url.protocol!=='https:'||url.origin===location.origin){host.textContent='Origem do widget inválida. Use o link do marketplace.';return;}
- url.searchParams.set('id',String(id));url.searchParams.set('v','1.1');
+ url.searchParams.set('id',String(id));url.searchParams.set('v','1.2');
  const frame=document.createElement('iframe');
  frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
  frame.referrerPolicy='no-referrer';frame.title='Cotação oficial MYP Cards (origem independente)';
