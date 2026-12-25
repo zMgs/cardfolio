@@ -1,0 +1,22 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {directive,sourcesForHostname}=require('./csp-test-utils');
+const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+(async()=>{
+ const view=await import('data:text/javascript;base64,'+Buffer.from(read('sharing-view.js')).toString('base64'));
+ const origin='https://repositorio.sbrauble.com';
+ const prefix=origin+'/arquivos/in/pokemon_bkp/cd/';
+ const base=prefix+'733/698e09fa03c1f-3n26j-ti9u4-1042aaeb8bf2a24b91068afb6e9668be.jpg';
+ for(const url of [base,prefix+'123/abc-def.PNG',prefix+'1/x.WEBP',prefix+'2/x.jpeg','https://cards.scryfall.io/normal/front/a/b/test.jpg','https://assets.tcgdex.net/en/swsh/swsh1/001/high.webp'])assert.equal(view.safeCatalogImage(url),url);
+ for(const url of [base.replace('https:','http:'),base.replace('repositorio.sbrauble.com','repositorio.sbrauble.com.invalid'),base.replace('repositorio.sbrauble.com','user@repositorio.sbrauble.com'),base.replace('repositorio.sbrauble.com','repositorio.sbrauble.com:444'),base.replace('repositorio.sbrauble.com','repositorio.sbrauble.com:443'),base.replace('pokemon_bkp','other'),base.replace('/733/','/../733/'),base.replace('/733/','/abc/'),base.replace('.jpg','.svg'),base.replace('698e09','%36%39%38e09'),base+'?token=private',base+'#private',base+'\n',origin+'/admin.jpg','https://127.0.0.1/x.jpg','https://project.supabase.co/storage/v1/object/sign/x.jpg?token=private','cf-image:v1:private','data:image/jpeg;base64,123'])assert.equal(view.safeCatalogImage(url),'',url);
+ assert.equal(view.safeCoverPreview('/9j/AAAAAAAABBBB'),'data:image/jpeg;base64,/9j/AAAAAAAABBBB');
+ const html=read('compartilhar.html');const policy=html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+ assert.deepEqual(sourcesForHostname(policy,'repositorio.sbrauble.com'),[prefix]);
+ assert(directive(policy,'img-src').some(token=>token===prefix));
+ assert.deepEqual(directive(policy,'script-src'),["'self'"]);
+ assert.deepEqual(directive(policy,'default-src'),["'none'"]);
+ assert.match(html,/sharing-view\.js\?v=10\.2\.7/);
+ const sql=read('supabase/051_public_external_images.sql');
+ assert.match(sql,/BEGIN;/);assert.match(sql,/COMMIT;/);assert.match(sql,/REVOKE ALL ON FUNCTION public\.cardfolio_share_image_v10\(text\) FROM PUBLIC,anon,authenticated,service_role/);
+ assert.match(sql,/cardfolio_share_card_v10/);assert.match(sql,/cardfolio_share_summary_v10/);assert.match(sql,/Private image leaked/);assert.doesNotMatch(sql,/\b(?:UPDATE|INSERT INTO|DELETE FROM|GRANT SELECT|ALTER TABLE)\b/i);
+ console.log('PASS: public image URL allowlist, legacy sources, private preview, exact CSP path and migration boundaries (SQL static).');
+})().catch(e=>{console.error(e);process.exitCode=1;});
