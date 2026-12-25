@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 WIDGET=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else ROOT.parent/'Cardfolio_MYP_Widget_V1_1'
-PARENT='https://cardfolio-vercel.vercel.app'
+PARENT=sys.argv[2] if len(sys.argv)>2 else 'https://cardfoliotcg.vercel.app'
 ORIGIN='https://cardfolio-myp-widget.vercel.app'
 PROVIDER='https://mypcards.com'
 def headers(root):
@@ -45,7 +45,7 @@ with sync_playwright() as p:
     outer.locator('#widget[data-blocked="true"]').wait_for(timeout=10000)
     outer.frame_locator('iframe').locator('#price').wait_for(timeout=10000)
     assert page.evaluate("localStorage.getItem('session')")=='mock-only'
-    assert page.locator('#mypWidget iframe').get_attribute('src')==ORIGIN+'/?id=65127&v=1.1'
+    assert page.locator('#mypWidget iframe').get_attribute('src')==ORIGIN+'/?id=65127&v=1.2'
     assert page.locator('#mypWidget iframe').get_attribute('sandbox')=='allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'
     page.wait_for_function("document.querySelector('#mypWidget iframe').style.height==='136px'",timeout=10000)
     bounds=outer.locator('#widget iframe').bounding_box(); wrapper=outer.locator('#widget').bounding_box()

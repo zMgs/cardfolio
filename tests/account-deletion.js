@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');const fs=require('node:fs');const handler=require('../api/account-deletion');
-const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222',token='a'.repeat(35),proofToken='b'.repeat(35),secret='sb_secret_test',pub='sb_publishable_test',origin='https://cardfolio-vercel.vercel.app';
+const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222',token='a'.repeat(35),proofToken='b'.repeat(35),secret='sb_secret_test',pub='sb_publishable_test',origin='https://cardfoliotcg.vercel.app',legacyOrigin='https://cardfolio-vercel.vercel.app';
 Object.assign(process.env,{SUPABASE_URL:'https://example.supabase.co',SUPABASE_PUBLISHABLE_KEY:pub,SUPABASE_ACCOUNT_ADMIN_KEY:secret,CARDFOLIO_ACCOUNT_DELETION:'enabled',CARDFOLIO_DELETION_TEST_USER:owner});
 const user={id:owner,email:'a@example.test',email_confirmed_at:'now'};
 let state='none',paths=[],calls=[],failRemove=false,wrongProof=false,wrongPaths=false,failAdmin=false,gateState=null,central=true,failCentral=false,pauseOnFiles=false;
@@ -20,7 +20,8 @@ const invoke=async(body,headers={origin,authorization:'Bearer '+token},method='P
 (async()=>{
  assert.equal((await invoke({action:'finish',confirmation:'EXCLUIR',user_id:other})).code,400);assert.equal(calls.length,0);
  assert.equal((await invoke({action:'status'},{origin:'https://evil.test',authorization:'Bearer '+token})).code,403);assert.equal(calls.length,0);
- process.env.CARDFOLIO_ACCOUNT_DELETION='disabled';assert.equal((await invoke({action:'status'})).body.state,'disabled');assert.equal((await invoke({action:'finish',confirmation:'EXCLUIR'})).code,503);state='waiting';assert.equal((await invoke({action:'status'})).body.state,'waiting');assert.equal((await invoke({action:'cancel'})).body.state,'disabled');calls=[];process.env.CARDFOLIO_ACCOUNT_DELETION='enabled';
+ for(const invalid of [origin+'.evil.test','http://cardfoliotcg.vercel.app',origin+':444',origin+'/',undefined]){assert.equal((await invoke({action:'status'},{origin:invalid,authorization:'Bearer '+token})).code,403);}assert.equal(calls.length,0);
+ process.env.CARDFOLIO_ACCOUNT_DELETION='disabled';assert.equal((await invoke({action:'status'},{origin:legacyOrigin,authorization:'Bearer '+token})).body.state,'disabled');calls=[];assert.equal((await invoke({action:'status'})).body.state,'disabled');assert.equal((await invoke({action:'finish',confirmation:'EXCLUIR'})).code,503);state='waiting';assert.equal((await invoke({action:'status'})).body.state,'waiting');assert.equal((await invoke({action:'cancel'})).body.state,'disabled');calls=[];process.env.CARDFOLIO_ACCOUNT_DELETION='enabled';
  assert.equal((await invoke({action:'status'},{origin})).code,401);assert.equal(calls.length,0);
  process.env.CARDFOLIO_DELETION_TEST_USER=other;assert.equal((await invoke({action:'status'})).body.state,'disabled');assert.equal((await invoke({action:'send'})).code,403);process.env.CARDFOLIO_DELETION_TEST_USER=owner;
  // Explicit global enable must never inherit a test owner or an invalid mode.
