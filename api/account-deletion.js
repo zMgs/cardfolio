@@ -1,13 +1,13 @@
 // Server-only. No credentials, email codes or storage paths are logged or returned.
 const {randomUUID}=require('node:crypto');
-const ORIGIN='https://cardfolio-vercel.vercel.app';
+const ORIGIN='https://cardfoliotcg.vercel.app',LEGACY_ORIGIN='https://cardfolio-vercel.vercel.app';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const actions=new Set(['status','send','begin','cancel','finish']);
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','no-store');
  const out=(n,body)=>res.status(n).json(body);
  if(req.method!=='POST')return out(405,{error:'method'});
- if(req.headers?.origin!==ORIGIN)return out(403,{error:'origin'});
+ if(req.headers?.origin!==ORIGIN&&req.headers?.origin!==LEGACY_ORIGIN)return out(403,{error:'origin'});
  let body=req.body;try{if(typeof body==='string')body=JSON.parse(body);}catch{return out(400,{error:'request'});}
  if(!body||!actions.has(body.action)||Object.keys(body).some(k=>!['action','code','confirmation'].includes(k)))return out(400,{error:'request'});
  const action=body.action, pub=process.env.SUPABASE_PUBLISHABLE_KEY, secret=process.env.SUPABASE_ACCOUNT_ADMIN_KEY;
