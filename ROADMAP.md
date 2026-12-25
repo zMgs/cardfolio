@@ -311,3 +311,7 @@ Permite solicitar o link de recuperação para a própria conta com e-mail confi
 - V10.2.6 — migração de domínio: patch local; homologação real pendente. Não altera schema, permissões ou configuração de feedback.
 
 - V10.2.7 — public SBrauble Pokémon image allowlist aligned across SQL, JavaScript and CSP. Local tests; production SQL and rendering pending. LigaOnePiece directory pending exact source URL.
+
+
+## V10.2.8 — One Piece External Images Fix
+SQL 052 + proxy privado + lista pública JS + CSP: acrescenta somente `https://repositorio.sbrauble.com/arquivos/in/onepiece/` com caminho numérico e arquivo JPEG/PNG/WebP, preserva Pokémon. URLs canônicas sem credenciais, porta, query, fragmento ou caminho fora do diretório. Sem alterações de dados, RLS, Storage ou limites. Execute SQL 052 antes de publicar; valide Brook e regressão Pokémon em produção. Testes locais usam rede simulada.

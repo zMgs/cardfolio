@@ -427,3 +427,7 @@ Domínio oficial: https://cardfoliotcg.vercel.app/. Durante a transição, https
 
 ## V10.2.7 — Public external Pokémon images
 Execute SQL 051, then deploy compartilhar.html and sharing-view.js together. Public binder, card detail and shelf now accept the same verified SBrauble Pokémon image directory already supported by the private 3D relay. Public requests are direct HTML image requests, not new proxy traffic. Only canonical HTTPS catalog image URLs with no query or fragment are accepted; private upload previews retain individual consent. Existing shares and libraries are not rewritten. LigaOnePiece/Brook source URL still needs to be identified; use local image upload as an interim option.
+
+
+## V10.2.8 — One Piece External Images Fix
+SQL 052 + proxy privado + lista pública JS + CSP: acrescenta somente `https://repositorio.sbrauble.com/arquivos/in/onepiece/` com caminho numérico e arquivo JPEG/PNG/WebP, preserva Pokémon. URLs canônicas sem credenciais, porta, query, fragmento ou caminho fora do diretório. Sem alterações de dados, RLS, Storage ou limites. Execute SQL 052 antes de publicar; valide Brook e regressão Pokémon em produção. Testes locais usam rede simulada.

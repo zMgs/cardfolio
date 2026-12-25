@@ -3,14 +3,14 @@ const $=id=>document.getElementById(id);
 const tokenPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const hosts=new Set(['cards.scryfall.io','assets.tcgdex.net','images.ygoprodeck.com','images.apitcg.com','tcgplayer-cdn.tcgplayer.com','product-images.tcgplayer.com','optcgapi.com','www.optcgapi.com','world.digimoncard.com','images.digimoncard.io','cdn.lorcana-api.com','api.lorcana-api.com','lorcana-api.com','en.onepiece-cardgame.com','www.onepiece-cardgame.com','onepiece-cardgame.com']);
 // Public catalog URLs are deliberately narrower than general private image inputs.
-// Keep the SBrauble directory rule in sync with SQL 051 and the public CSP.
+// Keep the SBrauble directory rule in sync with SQL 052 and the public CSP.
 export function safeCatalogImage(v){
  if(typeof v!=='string'||v.length>512||v.includes('..'))return '';
  try{
   const u=new URL(v);
   if(u.protocol!=='https:'||u.port||u.username||u.password||u.search||u.hash)return '';
   if(u.hostname==='repositorio.sbrauble.com'){
-   return u.href===v&&/^\/arquivos\/in\/pokemon_bkp\/cd\/[0-9]+\/[A-Za-z0-9_-]+\.(?:[Jj][Pp][Ee]?[Gg]|[Pp][Nn][Gg]|[Ww][Ee][Bb][Pp])$/.test(u.pathname)?u.href:'';
+   return u.href===v&&/^\/arquivos\/in\/(?:pokemon_bkp\/cd|onepiece)\/[0-9]+\/[A-Za-z0-9_-]+\.(?:[Jj][Pp][Ee]?[Gg]|[Pp][Nn][Gg]|[Ww][Ee][Bb][Pp])$/.test(u.pathname)?u.href:'';
   }
   return hosts.has(u.hostname)&&/^\/[A-Za-z0-9_./-]+\.(jpg|jpeg|png|webp)$/.test(u.pathname)?u.href:'';
  }catch{return '';}
