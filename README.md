@@ -424,3 +424,6 @@ O relay de imagens agora permite o diretório público `repositorio.sbrauble.com
 
 ## V10.2.6 — Domain Migration
 Domínio oficial: https://cardfoliotcg.vercel.app/. Durante a transição, https://cardfolio-vercel.vercel.app/ permanece autorizado. OAuth retorna à origem exata que iniciou o fluxo; API de exclusão aceita somente as duas origens HTTPS exatas. O widget independente V1.2 autoriza ambas. Consulte DOMAIN-MIGRATION.md.
+
+## V10.2.7 — Public external Pokémon images
+Execute SQL 051, then deploy compartilhar.html and sharing-view.js together. Public binder, card detail and shelf now accept the same verified SBrauble Pokémon image directory already supported by the private 3D relay. Public requests are direct HTML image requests, not new proxy traffic. Only canonical HTTPS catalog image URLs with no query or fragment are accepted; private upload previews retain individual consent. Existing shares and libraries are not rewritten. LigaOnePiece/Brook source URL still needs to be identified; use local image upload as an interim option.

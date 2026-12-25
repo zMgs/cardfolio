@@ -309,3 +309,5 @@ Permite solicitar o link de recuperação para a própria conta com e-mail confi
 - V10.2.3: correção pontual do relay de imagens Pokémon SBrauble para renderização 3D; homologação real pendente. Preparação do beta pausada a pedido do responsável.
 
 - V10.2.6 — migração de domínio: patch local; homologação real pendente. Não altera schema, permissões ou configuração de feedback.
+
+- V10.2.7 — public SBrauble Pokémon image allowlist aligned across SQL, JavaScript and CSP. Local tests; production SQL and rendering pending. LigaOnePiece directory pending exact source URL.
