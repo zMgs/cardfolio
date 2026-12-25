@@ -1,0 +1,47 @@
+-- V10.2.7: allow public Pokemon catalog art from the verified SBrauble directory.
+-- No table, row, share token, RLS policy, storage grant or public RPC change.
+BEGIN;
+CREATE OR REPLACE FUNCTION public.cardfolio_share_image_v10(v text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path='' AS $$
+ WITH normalized AS (
+  SELECT CASE WHEN length(v)<=512 AND v ~ '^https://cards\.scryfall\.io/[A-Za-z0-9_./-]+\.(jpg|jpeg|png|webp)[?][0-9]{9,12}$'
+   THEN split_part(v,'?',1) ELSE v END AS url
+ )
+ SELECT CASE WHEN length(url)<=512 AND url ~ '^https://repositorio[.]sbrauble[.]com/arquivos/in/pokemon_bkp/cd/[0-9]+/[A-Za-z0-9_-]+[.](?:[Jj][Pp][Ee]?[Gg]|[Pp][Nn][Gg]|[Ww][Ee][Bb][Pp])$' THEN url
+ WHEN length(url)<=512 AND url ~ '^https://(cards\.scryfall\.io|assets\.tcgdex\.net|images\.ygoprodeck\.com|images\.apitcg\.com|tcgplayer-cdn\.tcgplayer\.com|product-images\.tcgplayer\.com|optcgapi\.com|www\.optcgapi\.com|world\.digimoncard\.com|images\.digimoncard\.io|cdn\.lorcana-api\.com|api\.lorcana-api\.com|lorcana-api\.com|en\.onepiece-cardgame\.com|www\.onepiece-cardgame\.com|onepiece-cardgame\.com)/[A-Za-z0-9_./-]+\.(jpg|jpeg|png|webp)$' AND url !~ '\.\.' THEN url ELSE NULL END FROM normalized
+$$;
+REVOKE ALL ON FUNCTION public.cardfolio_share_image_v10(text) FROM PUBLIC,anon,authenticated,service_role;
+-- Synthetic checks; any failure aborts the transaction, preserving the old function.
+DO $check$
+DECLARE
+ base text := 'https://repositorio.sbrauble.com/arquivos/in/pokemon_bkp/cd/733/698e09fa03c1f-3n26j-ti9u4-1042aaeb8bf2a24b91068afb6e9668be.jpg';
+ scry text := 'https://cards.scryfall.io/normal/front/a/b/test.jpg';
+ bad text; projected jsonb; summary jsonb;
+BEGIN
+ IF public.cardfolio_share_image_v10(base) IS DISTINCT FROM base
+ OR public.cardfolio_share_image_v10(replace(base,'.jpg','.WEBP')) IS DISTINCT FROM replace(base,'.jpg','.WEBP')
+ OR public.cardfolio_share_image_v10(scry||'?1734825600') IS DISTINCT FROM scry
+ OR public.cardfolio_share_image_v10('https://assets.tcgdex.net/en/swsh/swsh1/001/high.webp') IS DISTINCT FROM 'https://assets.tcgdex.net/en/swsh/swsh1/001/high.webp'
+ THEN RAISE EXCEPTION 'Valid catalog URL rejected'; END IF;
+ FOREACH bad IN ARRAY ARRAY[
+  replace(base,'https:','http:'), replace(base,'repositorio.sbrauble.com','repositorio.sbrauble.com.invalid'),
+  replace(base,'repositorio.sbrauble.com','user@repositorio.sbrauble.com'), replace(base,'repositorio.sbrauble.com','repositorio.sbrauble.com:444'),
+  replace(base,'pokemon_bkp','other'),replace(base,'/733/','/../733/'),replace(base,'/733/','/abc/'),replace(base,'.jpg','.svg'),
+  replace(base,'698e09','%36%39%38e09'), base||'?token=private',base||'#private',
+  'https://repositorio.sbrauble.com/admin.jpg','https://127.0.0.1/x.jpg',
+  'https://project.supabase.co/storage/v1/object/sign/x.jpg?token=private','cf-image:v1:private','data:image/jpeg;base64,123'
+ ] LOOP
+  IF public.cardfolio_share_image_v10(bad) IS NOT NULL THEN RAISE EXCEPTION 'Unexpected image accepted'; END IF;
+ END LOOP;
+ projected:=public.cardfolio_share_card_v10(jsonb_build_object('name','Fixture','imageLarge',base,'acquisitionBrl',25,'priceBrl',10),false);
+ IF projected->>'image' IS DISTINCT FROM base OR projected?'price' OR projected?'acquisitionBrl' THEN RAISE EXCEPTION 'Public card projection failed'; END IF;
+ projected:=public.cardfolio_share_card_v10(jsonb_build_object('name','Private','imageLarge','cf-image:v1:private'),false);
+ IF projected->>'image' IS NOT NULL THEN RAISE EXCEPTION 'Private image leaked'; END IF;
+ summary:=public.cardfolio_share_summary_v10(jsonb_build_object('gridSize',1,'slots',jsonb_build_array(jsonb_build_object('name','Fixture','imageLarge',base))),false);
+ IF summary->>'previewImage' IS DISTINCT FROM base OR summary?'priceSummary' THEN RAISE EXCEPTION 'Public shelf projection failed'; END IF;
+ IF has_function_privilege('anon','public.cardfolio_share_image_v10(text)','EXECUTE') OR has_function_privilege('authenticated','public.cardfolio_share_image_v10(text)','EXECUTE') OR has_function_privilege('service_role','public.cardfolio_share_image_v10(text)','EXECUTE') THEN RAISE EXCEPTION 'Helper exposed'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM storage.buckets WHERE id='cardfolio-images' AND NOT public) THEN RAISE EXCEPTION 'Private bucket not preserved'; END IF;
+END $check$;
+NOTIFY pgrst,'reload schema';
+COMMIT;
+SELECT 'PASS: public SBrauble catalog images, shelf and card projection, private data and grants preserved' AS result;
