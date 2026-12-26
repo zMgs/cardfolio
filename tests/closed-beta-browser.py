@@ -7,6 +7,7 @@ root=Path(__file__).resolve().parents[1]
 def module_url(s): return 'data:text/javascript;base64,'+base64.b64encode(s.encode()).decode()
 info=(root/'beta-info.js').read_text()
 config=(root/'beta-config.js').read_text()
+draft_config="export const betaConfig={controllerName:'',contactEmail:'',reviewed:false};"
 def load(page,file,cfg):
     html=(root/file).read_text()
     # Local test environment blocks navigation to localhost; fixture uses real markup,
@@ -21,7 +22,7 @@ with sync_playwright() as p:
     for w in (320,375,768,1280):
         for file in ('beta.html','termos.html','privacidade.html'):
             page=browser.new_page(viewport={'width':w,'height':800});page.route('https://**/*',lambda r:r.abort())
-            load(page,file,config)
+            load(page,file,draft_config)
             assert page.locator('[data-beta-draft]').is_visible(),file
             assert page.locator('[data-beta-contact]').get_attribute('href') is None
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(w,file)
@@ -48,6 +49,13 @@ with sync_playwright() as p:
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             page.close()
         print(f'OK {w}px: draft, disabled feedback, contact config, form validation, layout')
+    # The actual reviewed configuration must also render a nonempty public contact.
+    page=browser.new_page(viewport={'width':1280,'height':800});page.route('https://**/*',lambda r:r.abort())
+    load(page,'privacidade.html',config)
+    assert page.locator('[data-beta-draft]').is_hidden()
+    assert page.locator('[data-beta-contact]').get_attribute('href').startswith('mailto:')
+    assert page.locator('[data-beta-controller]').inner_text().strip()
+    page.close()
     # A landscape touch device still gets the direct link, not an iframe.
     page=browser.new_page(viewport={'width':900,'height':500},has_touch=True,is_mobile=True)
     page.route('https://**/*',lambda r:r.fulfill(status=200,content_type='text/html',body='<h1>Form fixture</h1>'))
