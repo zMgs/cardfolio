@@ -1,0 +1,1 @@
+Test-only source snapshot from zMgs/cardfolio-myp-widget at f860bf1ed086b0317e238ac64555db21fcda55e9. No credentials. Used by the offline regression harness; refresh deliberately when the widget changes. This is not a deployment of the widget.
