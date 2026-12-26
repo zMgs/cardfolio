@@ -1,0 +1,55 @@
+// Public catalog identity only. No account data, no MYP request, no arbitrary URLs.
+const {reserve}=require('./catalog-budget');
+const cache=new Map(),pending=new Map();
+const languages=new Set(['en','pt','ja','es','fr','de','it','ko','ru','zhs','zht']);
+const pk={svi:'sv01',pal:'sv02',obf:'sv03',par:'sv04',tef:'sv05',twm:'sv06',scr:'sv07',ssp:'sv08',sv1:'sv01',sv2:'sv02',sv3:'sv03',sv4:'sv04',sv5:'sv05',sv6:'sv06',sv7:'sv07',sv8:'sv08'};
+const number=v=>String(v??'').toLowerCase().replace(/^0+(?=\d)/,'');
+function identity(q){
+ const {game,set,num,lang,total=''}=q||{};
+ if(!['magic','pokemon','star-wars-unlimited'].includes(game)||typeof set!=='string'||!(/^[a-z0-9]{2,10}$/).test(set)||typeof num!=='string'||!(/^[a-z0-9]{1,12}$/).test(num)||!languages.has(lang)||typeof total!=='string'||!(/^\d{0,4}$/).test(total))return null;
+ if(game==='pokemon'&&(!(/^(?:sv0?[1-9]|sv[0-9]{2}|swsh[0-9]{1,2}|sm[0-9]{1,2}|xy[0-9]{1,2}|bw[0-9]{1,2}|dp[0-9]{1,2}|base[0-9]|[a-z]{3})$/).test(set)||!total||!['en','pt','ja','es','fr','de','it','ko','ru'].includes(lang)))return null;
+ if(game==='star-wars-unlimited'&&(lang!=='en'||!/^\d{1,4}$/.test(num)||!(/^[a-z]{3,8}$/).test(set)))return null;
+ return {game,set,num,lang,total};
+}
+const distinct=a=>[...new Set(a.filter(Boolean))];
+function scry(v){return typeof v==='string'&&/^https:\/\/cards\.scryfall\.io\/(?:small|normal|large|png)\/front\/[a-f0-9]\/[a-f0-9]\/[a-f0-9-]{36}\.(?:jpg|png)(?:\?\d{9,12})?$/.test(v)?v.split('?')[0]:'';}
+function dex(v,lang,set,num){const m=typeof v==='string'&&v.match(/^https:\/\/assets\.tcgdex\.net\/([a-z-]+)\/[A-Za-z0-9_-]+\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)$/);return m&&m[1]===lang&&m[2]===set&&number(m[3])===number(num)?v:'';}
+function tcg(id){return Number.isSafeInteger(id)&&id>0&&id<=9999999999?['https://tcgplayer-cdn.tcgplayer.com/product/'+id+'_in_1000x1000.jpg','https://product-images.tcgplayer.com/fit-in/437x437/'+id+'.jpg']:[];}
+async function request(url){const r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(6500),headers:{Accept:'application/json','User-Agent':'CardfolioTCG/10.3.7 (https://cardfoliotcg.vercel.app)'}});if(r.status===404)return null;if(!r.ok)throw Object.assign(Error('Provider unavailable'),{status:r.status===429?429:502});return r.json();}
+async function find(i){
+ const {game,set,num,lang,total}=i;
+ if(game==='magic'){
+  const c=await request('https://api.scryfall.com/cards/'+set+'/'+number(num)+'/'+lang);
+  if(!c||c.set!==set||number(c.collector_number)!==number(num)||c.lang!==lang||c.image_status==='placeholder'||c.image_status==='missing')return [];
+  const art=c.image_uris||c.card_faces?.[0]?.image_uris||{};
+  return distinct([scry(art.normal),scry(art.large),scry(art.png),...(lang==='en'?tcg(c.tcgplayer_id):[])]);
+ }
+ if(game==='pokemon'){
+  const id=pk[set]||set;
+  // Only mapped aliases or unambiguous TCGdex IDs; denominator checked against provider.
+  if(!pk[set]&&!/^(?:sv\d{2}|swsh\d{1,2}|sm\d{1,2}|xy\d{1,2}|bw\d{1,2}|dp\d{1,2}|base\d)$/.test(id))return [];
+  const local=id.startsWith('sv')?number(num).padStart(3,'0'):number(num);
+  const c=await request('https://api.tcgdex.net/v2/'+lang+'/sets/'+id+'/'+local);
+  if(!c||c.set?.id!==id||number(c.localId)!==number(num)||Number(c.set?.cardCount?.official)!==Number(total))return [];
+  const base=dex(c.image,lang,id,num);return base?[base+'/high.webp',base+'/high.png',base+'/low.webp']:[];
+ }
+ const c=await request('https://api.swu-db.com/cards/'+set+'/'+number(num));
+ const row=c?.data&&!Array.isArray(c.data)?c.data:c;
+ if(!row||String(row.Set).toLowerCase()!==set||number(row.Number)!==number(num))return [];
+ const m=typeof row.FrontArt==='string'&&row.FrontArt.match(/^https:\/\/cdn\.swu-db\.com\/images\/cards\/([A-Z0-9]{2,8})\/([A-Z0-9]{1,8})\.png$/);
+ return m&&m[1].toLowerCase()===set&&number(m[2])===number(num)?[row.FrontArt]:[];
+}
+async function handler(req,res){
+ const i=identity(req.query);if(!i)return res.status(400).json({error:'Identidade de arte inválida.'});
+ const key=JSON.stringify(i),now=Date.now(),hit=cache.get(key);
+ function send(data){res.setHeader('Cache-Control',data.length?'public, max-age=3600, s-maxage=86400':'public, max-age=120, s-maxage=300');return res.status(200).json({images:data});}
+ if(hit&&hit.until>now)return send(hit.data);
+ let job=pending.get(key);
+ if(!job){
+  if(pending.size>=3){res.setHeader('Retry-After','60');return res.status(429).json({error:'Recuperação ocupada.'});}
+  job=(async()=>{const status=await reserve('catalog');if(status!==200)throw Object.assign(Error('Budget'),{status});const data=await find(i);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,{data,until:Date.now()+(data.length?86400000:300000)});return data;})();
+  pending.set(key,job);job.finally(()=>{if(pending.get(key)===job)pending.delete(key);}).catch(()=>{});
+ }
+ try{return send(await job);}catch(e){res.setHeader('Cache-Control','no-store');if(e.status===429)res.setHeader('Retry-After','60');return res.status([429,503].includes(e.status)?e.status:502).json({error:'Recuperação temporariamente indisponível.'});}
+}
+module.exports={identity,find,handler};

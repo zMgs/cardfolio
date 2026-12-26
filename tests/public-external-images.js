@@ -20,7 +20,7 @@ const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
  assert(directive(policy,'img-src').some(token=>token===onepiece));
  assert.deepEqual(directive(policy,'script-src'),["'self'"]);
  assert.deepEqual(directive(policy,'default-src'),["'none'"]);
- assert.match(html,/sharing-view\.js\?v=10\.3\.6/);
+ assert.match(html,/sharing-view\.js\?v=10\.3\.7/);
  assert.deepEqual(sourcesForHostname(policy,'cdn.swu-db.com'),['https://cdn.swu-db.com/images/cards/']);
  assert.equal(view.safeCatalogImage('https://cdn.swu-db.com/admin.png'),'');
  const sql=read('supabase/054_swu_public_images.sql');

@@ -16,6 +16,7 @@ function allowedImage(u,raw){
 }
 module.exports=async function(req,res){
  if(req.method!=='GET')return res.status(405).end();
+ if(req.query?.resolve==='1')return require('../server/art-lookup').handler(req,res);
  let u;try{if(typeof req.query?.url!=='string'||req.query.url.length>2048)throw Error();u=new URL(req.query.url);if(!allowedImage(u,req.query.url))throw Error();}catch{return res.status(400).end('Unsupported image host');}
  if(!await permit('image',res))return;
  try{const r=await fetch(u,{redirect:'error',signal:AbortSignal.timeout(8000)});const type=r.headers.get('content-type')?.split(';')[0];if(!r.ok||!['image/jpeg','image/png','image/webp','image/gif','image/avif'].includes(type))return res.status(502).end('Image unavailable');const reader=r.body.getReader();let size=0;const chunks=[];while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>5*1024*1024){await reader.cancel();return res.status(413).end();}chunks.push(Buffer.from(value));}res.setHeader('Content-Type',type);res.setHeader('Cache-Control','public, max-age=86400, s-maxage=604800');res.setHeader('X-Content-Type-Options','nosniff');return res.send(Buffer.concat(chunks));}catch{return res.status(502).end('Image unavailable');}
