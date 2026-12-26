@@ -58,7 +58,8 @@ function identity(card){
  const m=[card.imageLarge,card.imageSmall,card.image].map(v=>clean(v)).map(v=>v.match(/^https:\/\/img\.mypcards\.com\/img\/[0-9]+\/[0-9]+\/((magic|pokemon)_([a-z0-9]+)_([a-z0-9]+)(?:_([0-9]+))?)\/\1_(en|pt|ja|es|fr|de|it|ko|ru)(?:-[0-9]{9,12})?\.(?:jpg|jpeg|png|webp)$/)).find(Boolean);
  if(m){if(game&&game!==m[2]||set&&set!==m[3]||lang&&lang!==m[6])return null;game=m[2];set=m[3];lang=m[6];if(!num)num=m[4]+(m[5]?'/'+m[5]:'');}
  if(!card.myp&&!m&&!/^(magic|pokemon|swunlimited|riftbound|onepiece|one|lorcana)_/.test(num))return null;
- if(!game||!lang||!/^[a-z0-9]{2,10}$/.test(set))return null;
+ if(game==='onepiece')set=set.replace('-','');
+ if(!game||!lang||!(game==='lorcana'?/^0?[1-9][0-9]?$/:/^[a-z0-9]{2,10}$/).test(set))return null;
  const prefix=(game==='star-wars-unlimited'?'swunlimited':game)+'_'+set+'_';
  if(num.startsWith(prefix))num=num.slice(prefix.length);
  if(game==='onepiece'){set=set.replace('-','');num=num.replace(/^one(?:piece)?_/,'').replace(new RegExp('^'+set+'_'),'').replace(/_/g,'-');if(!/^(?:op|st|eb|prb)[0-9]{2}-[0-9]{3}$/.test(num)||!num.startsWith(set+'-')||lang!=='en'||!/^normal$/i.test(card.myp?.printing||''))return null;return {game,set,num,lang,total:''};}

@@ -6,7 +6,7 @@ const pk={svi:'sv01',pal:'sv02',obf:'sv03',par:'sv04',tef:'sv05',twm:'sv06',scr:
 const number=v=>String(v??'').toLowerCase().replace(/^0+(?=\d)/,'');
 function identity(q){
  const {game,set,num,lang,total=''}=q||{};
- if(!['magic','pokemon','star-wars-unlimited','riftbound','onepiece','lorcana'].includes(game)||typeof set!=='string'||!(/^[a-z0-9]{2,10}$/).test(set)||typeof num!=='string'||!(game==='riftbound'?/^[0-9]{1,4}[a-z]?-[0-9]{1,4}(?:-[a-z0-9]{1,12})?$/:game==='onepiece'?/^(?:op|st|eb|prb)[0-9]{2}-[0-9]{3}$/:/^[a-z0-9]{1,12}$/).test(num)||!languages.has(lang)||typeof total!=='string'||!(/^\d{0,4}$/).test(total))return null;
+ if(!['magic','pokemon','star-wars-unlimited','riftbound','onepiece','lorcana'].includes(game)||typeof set!=='string'||!(game==='lorcana'?/^0?[1-9][0-9]?$/:/^[a-z0-9]{2,10}$/).test(set)||typeof num!=='string'||!(game==='riftbound'?/^[0-9]{1,4}[a-z]?-[0-9]{1,4}(?:-[a-z0-9]{1,12})?$/:game==='onepiece'?/^(?:op|st|eb|prb)[0-9]{2}-[0-9]{3}$/:/^[a-z0-9]{1,12}$/).test(num)||!languages.has(lang)||typeof total!=='string'||!(/^\d{0,4}$/).test(total))return null;
  if(game==='pokemon'&&(!(/^(?:sv0?[1-9]|sv[0-9]{2}|swsh[0-9]{1,2}|sm[0-9]{1,2}|xy[0-9]{1,2}|bw[0-9]{1,2}|dp[0-9]{1,2}|base[0-9]|[a-z]{3})$/).test(set)||!total||!['en','pt','ja','es','fr','de','it','ko','ru'].includes(lang)))return null;
  if(game==='riftbound'&&(lang!=='en'||total||!/^[a-z0-9]{2,8}$/.test(set)))return null;
  if(game==='onepiece'&&(lang!=='en'||total||!num.startsWith(set+'-')))return null;
