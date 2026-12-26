@@ -30,7 +30,7 @@ with sync_playwright() as p:
   assert page.locator('#cloudSync').is_hidden();page.locator('#advancedTools summary').click();assert page.locator('#cloudSync').is_visible() and page.locator('#cloudImagesMigrate').is_visible()
   if width>=768:
    for i in ('cloudSync','cloudImagesMigrate'):
-    btn=page.locator('#'+i);btn.hover();page.wait_for_timeout(200);assert btn.evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(54, 46, 84)'
+    btn=page.locator('#'+i);assert btn.is_enabled(),i;btn.hover();page.wait_for_function("id=>{const e=document.getElementById(id);return e.matches(':hover')&&getComputedStyle(e).backgroundColor==='rgb(54, 46, 84)'}",arg=i,timeout=3000)
   page.keyboard.press('Escape');assert page.locator('#cloudSync').is_hidden()
   page.evaluate("chooseBinder('binder-main')");page.locator('#viewPages').select_option('2');page.evaluate('addPages()');page.locator('#pageJump').fill('1');page.locator('#pageJump').press('Enter')
   for n in (3,5):

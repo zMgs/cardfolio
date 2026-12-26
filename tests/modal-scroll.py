@@ -7,7 +7,7 @@ root=Path(__file__).resolve().parents[1]
 html=(root/'index.html').read_text()
 css=(root/'styles.css').read_text()+'\n'+(root/'auth.css').read_text()
 ids=re.findall(r'<dialog\b[^>]*\bid="([^"]+)"',html)
-assert len(ids)==6,ids
+assert set(ids)=={'addDialog','detailsDialog','binderDialog','editDialog','collectionDialog','accountDialog','shareDialog'} and len(ids)==7,ids
 fixture='<meta name="viewport" content="width=device-width, initial-scale=1"><style>'+css+'</style><main id="background" style="height:3000px"><button id="trigger" style="position:absolute;top:510px">Abrir</button></main>'+''.join(f'<dialog class="modal" id="{i}"><button autofocus>Fechar</button><div style="height:1600px">Conteúdo</div></dialog>' for i in ids)
 with sync_playwright() as p:
     exe=shutil.which('chromium') or shutil.which('chromium-browser')
@@ -56,6 +56,6 @@ with sync_playwright() as p:
         else: page.mouse.click(3,height//2)
         page.wait_for_function("!document.documentElement.classList.contains('modal-scroll-locked')")
         assert page.evaluate('scrollY')==500
-        print(f'OK {width}x{height}: 6 dialogs, background gesture blocked, internal scroll, stacked Escape, outside dismissal and restored scroll position')
+        print(f'OK {width}x{height}: {len(ids)} dialogs, background gesture blocked, internal scroll, stacked Escape, outside dismissal and restored scroll position')
         page.close()
     browser.close()
