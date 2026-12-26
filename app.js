@@ -314,11 +314,12 @@ function mypSpecificArt(item,game,p){
  return id?[corpusImage(id,480),corpusImage(id,960)]:[];
 }
 function mypCatalogRows(cards,game,checkedAt,previous=[]){
- const names=Object.fromEntries(Object.entries(mypGames()).map(([k,v])=>[k,v[1]])), langs={Portuguese:'Português',English:'Inglês',Japanese:'Japonês',Spanish:'Espanhol',French:'Francês',German:'Alemão',Germany:'Alemão',Italian:'Italiano',Chinese:'Chinês',Korean:'Coreano',Thai:'Tailandês',Indonesian:'Indonésio',Russian:'Russo'};
+ const names=Object.fromEntries(Object.entries(mypGames()).map(([k,v])=>[k,v[1]])), langs={Portuguese:'Português',English:'Inglês',Japanese:'Japonês',Spanish:'Espanhol',French:'Francês',German:'Alemão',Germany:'Alemão',Italian:'Italiano',Chinese:'Chinês',Korean:'Coreano',Thai:'Tailandês',Indonesian:'Indonésio',Russian:'Russo',Unknown:'Não informado'};
  const seen=new Set(),rows=[];
  for(const item of cards){
   if(!item||!Number.isSafeInteger(Number(item.internal_code))||Number(item.internal_code)<=0||!item.edition_code||!item.card_code)continue;
-  for(const p of Array.isArray(item.prices)?item.prices:[]){
+  const variants=(Array.isArray(item.prices)?item.prices:[]).filter(p=>p&&Object.hasOwn(langs,p.language)&&typeof p.printing==='string'&&p.printing.trim()&&p.printing.length<=100);
+  for(const p of variants.length?variants:[{language:'Unknown',printing:'Não informado',min_price:null}]){
    if(!p||!Object.hasOwn(langs,p.language)||typeof p.printing!=='string'||!p.printing.trim()||p.printing.length>100)continue;
    const name=(p.language==='Portuguese'?item.name_pt:item.name_en)||item.name_en||item.name_pt;
    if(typeof name!=='string'||!name.trim())continue;
@@ -329,7 +330,7 @@ function mypCatalogRows(cards,game,checkedAt,previous=[]){
    const imageCandidates=warning||special?[]:[...new Set([preferred,...mypSpecificArt(item,game,p),item.img_en,item.img_pt,...mypSupplementalArt(item,game,previous,p.language)].filter(Boolean))];
    const image=imageCandidates[0]||'';
    const imageFallback=!!image&&!preferred;
-   const card=cleanCard({name,game:names[game],setName:(p.language==='Portuguese'?item.edition_pt:item.edition_en)||item.edition_en||item.edition_pt||item.edition_code,setCode:item.edition_code,collectorNumber:item.card_code,language:langs[p.language],rarity:game==='yugioh'?p.printing:undefined,foil:mypFoil(p.printing,game),condition:'Não informada',imageSmall:image,imageLarge:image,myp:{id:item.internal_code,min:mypNumber(p.min_price),avg:null,checkedAt,printing:p.printing},recordedAt:new Date().toISOString()});
+   const card=cleanCard({name,game:names[game],setName:(p.language==='Portuguese'?item.edition_pt:item.edition_en)||item.edition_en||item.edition_pt||item.edition_code,setCode:item.edition_code,collectorNumber:item.card_code,language:langs[p.language],rarity:game==='yugioh'&&p.language!=='Unknown'?p.printing:undefined,foil:mypFoil(p.printing,game),condition:'Não informada',imageSmall:image,imageLarge:image,myp:{id:item.internal_code,min:mypNumber(p.min_price),avg:null,checkedAt,printing:p.printing},recordedAt:new Date().toISOString()});
    rows.push({name:card.name,set_name:card.setName,collector_number:card.collectorNumber,rarity:card.rarity,image_uris:{small:image||''},normalized:card,mypCatalog:true,printing:p.printing,artWarning:warning||(special?'Variante de arte especial: imagem não confirmada.':''),imageFallback,imageCandidates,preferredArt:preferred||'',artIdentity:{internal_code:item.internal_code,card_code:item.card_code,edition_code:item.edition_code,edition_en:item.edition_en,edition_pt:item.edition_pt,name_en:item.name_en,name_pt:item.name_pt}});
   }
  }
@@ -347,7 +348,7 @@ function supplementalArtSource(url){
  const sources={'images.pokemontcg.io':'Pokémon TCG API','assets.tcgdex.net':'TCGdex','img.cardcorpus.com':'CardCorpus','cards.scryfall.io':'Scryfall','product-images.tcgplayer.com':'TCGplayer','tcgplayer-cdn.tcgplayer.com':'TCGplayer','images.apitcg.com':'APITCG','images.ygoprodeck.com':'YGOPRODeck','world.digimoncard.com':'Digimon Card Game','images.digimoncard.io':'DigimonCard.io','optcgapi.com':'OPTCG API','www.optcgapi.com':'OPTCG API','en.onepiece-cardgame.com':'One Piece Card Game','www.onepiece-cardgame.com':'One Piece Card Game','onepiece-cardgame.com':'One Piece Card Game','cdn.lorcana-api.com':'Lorcana API','api.lorcana-api.com':'Lorcana API','lorcana-api.com':'Lorcana API'};
  try{return sources[new URL(url).hostname]||'';}catch{return '';}
 }
-function mypArtLabel(row){if(row.artWarning)return ' · '+row.artWarning;const source=supplementalArtSource(row.image_uris.small);return source?' · Arte de referência: '+source+' (idioma/acabamento podem variar)':row.imageFallback?' · Arte ilustrativa em outro idioma':row.image_uris.small?'':' · Arte indisponível';}
+function mypArtLabel(row){if(row.artWarning)return ' · '+row.artWarning;const source=supplementalArtSource(row.image_uris.small);return source?' · Arte de referência: '+source+' (idioma/acabamento podem variar)':row.imageFallback?' · Arte de referência (idioma/acabamento não confirmado)':row.image_uris.small?'':' · Arte indisponível';}
 function probeMypArt(url){
  return new Promise(resolve=>{
   if(!url)return resolve(false);
@@ -397,7 +398,7 @@ async function searchMypCatalog(){
   if(!r.ok||!Array.isArray(d.cards))throw Error(d.error||'Consulta indisponível.');
   const rows=mypCatalogRows(d.cards,game,d.checkedAt,mypCatalogPrevious);
   if(!rows.length){note.textContent=d.cards.length?'Nenhum resultado MYP com variante e idioma reconhecidos. O catálogo anterior continua disponível.':'A MYP Cards não encontrou cartas com esse nome. Use a busca do catálogo convencional.';return;}
-  mypCatalogActive=true;searchResults=rows;button.textContent='Voltar ao catálogo anterior';note.textContent='Dados: MYP Cards · Menor preço NM por idioma e acabamento. A imagem disponível será salva com a carta.';renderSearchResults();
+  mypCatalogActive=true;searchResults=rows;button.textContent='Voltar ao catálogo anterior';note.textContent='Dados: MYP Cards · Menor preço NM quando disponível; sem cotação detalhada, preço, idioma e acabamento não confirmados.';renderSearchResults();
   if(game==='pokemon'&&rows.some(row=>row.normalized.language==='Japonês'&&!row.preferredArt&&!corpusSeed(row.artIdentity))){
    try{
     const [sets,cards]=await loadCorpusArt();
@@ -415,7 +416,7 @@ async function searchMypCatalog(){
     if(changed)renderSearchResults();
    }catch{/* Optional free source must never break the main MYP search. */}
   }
- }catch(e){if(!controller.signal.aborted)note.textContent='MYP Cards indisponível. O catálogo anterior continua disponível.';}
+ }catch(e){if(!controller.signal.aborted)note.textContent=(e.message||'MYP Cards indisponível.')+' O catálogo anterior continua disponível.';}
  finally{if(searchAbort===controller)button.disabled=false;}
 }
 function regularResultArt(row){
@@ -471,7 +472,7 @@ async function performSearch(query){
     if(controller.signal.aborted||$('searchInput').value.trim()!==query)return;
     searchResults=Array.isArray(data.data)?data.data.slice(0,100):[];
     renderSearchResults();
-  } catch(err){if(controller.signal.aborted||err.name==='AbortError')return;$('searchResults').innerHTML=emptySearch('Busca indisponível',err.message||'Verifique a conexão ou use o cadastro manual.');}
+  } catch(err){if(controller.signal.aborted||err.name==='AbortError')return;$('searchResults').innerHTML=emptySearch('Busca indisponível',(err.message||'Verifique a conexão.')+(Object.hasOwn(mypGames(),$('catalogGame').value)?' Experimente Buscar na MYP Cards (nome exato) ou Cadastro manual.':' Use o cadastro manual.'));}
 }
 function slotToFill(){
   const b=activeBinder();

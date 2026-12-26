@@ -5,10 +5,14 @@ const hosts=new Set(['cards.scryfall.io','assets.tcgdex.net','images.ygoprodeck.
 // Public catalog URLs are deliberately narrower than general private image inputs.
 // Keep the SBrauble directory rule in sync with SQL 052 and the public CSP.
 export function safeCatalogImage(v){
- if(typeof v!=='string'||v.length>512||v.includes('..'))return '';
+ if(typeof v!=='string'||v.length>512||v.includes('..')||/[\s\\]/.test(v))return '';
  try{
   const u=new URL(v);
   if(u.protocol!=='https:'||u.port||u.username||u.password||u.search||u.hash)return '';
+  if(u.hostname==='img.cardcorpus.com')return u.href===v&&/^\/s1\/(?:240|480|960)\/[a-f0-9]{32}\.avif$/.test(u.pathname)?v:'';
+  if(u.hostname==='cmsassets.rgpub.io')return u.href===v&&/^\/sanity\/images\/dsfx7636\/game_data_live\/[a-f0-9]{40}-[0-9]+x[0-9]+\.(?:png|jpg|webp)$/.test(u.pathname)?v:'';
+  if(u.hostname==='images.pokemontcg.io')return u.href===v&&/^\/(?:mcd19\/6|mcd21\/25)(?:_hires)?\.png$/.test(u.pathname)?v:'';
+  if(u.hostname==='img.mypcards.com')return u.href===v&&(/^\/img\/[1-9][0-9]{0,2}\/[0-9]+\/([A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+){0,2})\/(?:\1_(?:pt|en|ja|jp|es|fr|de|it|ko|zh|zhs|zht)(?:-[0-9]{9,12})?|[0-9]+_in_1000x1000)\.(?:jpg|jpeg|png|webp)$/.test(u.pathname)||/^\/produtos\/[1-9][0-9]{0,9}_(?:pt|en)\.(?:jpg|jpeg|png|webp)$/.test(u.pathname))?v:'';
   if(u.hostname==='repositorio.sbrauble.com'){
    return u.href===v&&/^\/arquivos\/in\/(?:pokemon_bkp\/cd|onepiece)\/[0-9]+\/[A-Za-z0-9_-]+\.(?:[Jj][Pp][Ee]?[Gg]|[Pp][Nn][Gg]|[Ww][Ee][Bb][Pp])$/.test(u.pathname)?u.href:'';
   }
