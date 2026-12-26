@@ -21,8 +21,9 @@ with sync_playwright() as p:
             r.fulfill(status=200,content_type='text/html',body='<canvas width="2" height="2"></canvas>')
         elif u in (original,alt):
             attempts.append(u)
-            # Real browser must reject images without CORS before drawing to a canvas.
-            r.fulfill(status=200,content_type='image/png',body=png)
+            # An intercepted 200 can be treated as CORS-enabled by Chromium/Playwright.
+            # Simulate the actual unavailable direct image deterministically.
+            r.fulfill(status=502,content_type='text/plain',body='Direct image unavailable')
         elif u.startswith(origin+'/api/card-image?'):
             target=parse_qs(urlsplit(u).query).get('url',[''])[0]
             attempts.append('relay:'+target)
@@ -47,4 +48,4 @@ with sync_playwright() as p:
     assert result['bytes'][3]>0
     assert attempts==[original,alt,'relay:'+alt],attempts
     browser.close()
-    print('PASS: real Chromium CORS rejection, exact alternate relay, canvas readback and shared texture cache.')
+    print('PASS: real Chromium direct-image failure, exact alternate relay, canvas readback and shared texture cache.')
