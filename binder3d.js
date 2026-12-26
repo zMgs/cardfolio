@@ -11,15 +11,14 @@ const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.78,...e
 function box(w,h,d,m,x,y,z,parent=root){const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);parent.add(o);return o;}
 function texture(c){const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;}
 const imageCache=new Map(),resolvedArt=new Map();
-// Exact, verified alternate artwork for the same language, set and collector number.
-// Rendering only: never rewrite the stored card or its marketplace metadata.
-const textureAlternates=new Map([['https://img.mypcards.com/img/2/2098/pokemon_tef_164_162/pokemon_tef_164_162_en.jpg','https://assets.tcgdex.net/en/sv/sv05/164/high.webp']]);
+// The shared identity rules are loaded before the renderer.
 function loadArt(url){if(!url)return Promise.reject(Error('empty'));if(imageCache.has(url))return imageCache.get(url);const promise=new Promise((resolve,reject)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>resolve(im);im.onerror=reject;im.src=url;});if(imageCache.size>=128)imageCache.delete(imageCache.keys().next().value);imageCache.set(url,promise);promise.catch(()=>{if(imageCache.get(url)===promise)imageCache.delete(url);});return promise;}
 function cardArt(card){
- const urls=[...new Set([card.imageLarge,card.imageSmall,...[card.imageLarge,card.imageSmall].filter(u=>u&&u.includes("assets.tcgdex.net")).map(u=>u.replace(/\.webp$/, ".png"))].filter(u=>u&&/^(https:\/\/|data:image\/jpeg;base64,)/i.test(u)))];
+ const rules=globalThis.CardfolioArt;
+ const urls=[...new Set([card.imageLarge,card.imageSmall,...(rules?.missing(card)||[])].filter(u=>u&&/^(https:\/\/|data:image\/jpeg;base64,)/i.test(u)))];
  const key=JSON.stringify(urls);if(resolvedArt.has(key))return resolvedArt.get(key);
- const relay=url=>location.protocol==='https:'&&/^https:\/\//i.test(url)?['/api/card-image?url='+encodeURIComponent(url)]:[];
- const candidates=[...new Set(urls.flatMap(url=>{const alt=textureAlternates.get(url);return alt?[url,alt,...relay(alt),...relay(url)]:[url,...relay(url)];}))];
+ const relay=url=>location.protocol==='https:'&&rules?.relayable(url)?['/api/card-image?url='+encodeURIComponent(url)]:[];
+ const candidates=[...new Set(urls.flatMap(url=>{const alt=rules?.alternates(url)||[];return [url,...alt.flatMap(v=>[v,...relay(v)]),...relay(url)];}))];
  const promise=(async()=>{for(const candidate of candidates){try{return await loadArt(candidate);}catch{}}throw Error('Imagem indisponível');})();
  if(resolvedArt.size>=128)resolvedArt.delete(resolvedArt.keys().next().value);resolvedArt.set(key,promise);promise.catch(()=>{if(resolvedArt.get(key)===promise)resolvedArt.delete(key);});return promise;
 }
@@ -30,7 +29,7 @@ function perPage(){return grid()**2;}
 function single(){return api.viewPages()===1;}
 function perSpread(){return perPage()*api.viewPages();}
 function pocketRect(i){const n=grid(),cw=882/n,ch=1182/n,gap=Math.min(18,54/n);return {a:9+i%n*cw+gap/2,y:9+Math.floor(i/n)*ch+gap/2,w:cw-gap,h:ch-gap};}
-function pageTexture(first){const c=document.createElement('canvas');c.width=900;c.height=1200;const x=c.getContext('2d'),t=texture(c),b=api.binder();x.fillStyle='#151b27';x.fillRect(0,0,900,1200);for(let i=0;i<perPage()&&first+i<b.slots.length;i++){const {a,y,w,h}=pocketRect(i),card=b.slots[first+i];x.fillStyle=card?.gradient||'#252d3b';x.fillRect(a,y,w,h);x.strokeStyle='#697184';x.lineWidth=2;x.strokeRect(a,y,w,h);x.fillStyle='#e6e8f2';x.font=`bold ${Math.min(42,w/11)}px sans-serif`;x.fillText(card?.name||'＋ Adicionar',a+8,y+Math.min(40,h*.16),w-16);x.font=`${Math.min(24,w/13)}px sans-serif`;x.fillText(String(first+i+1).padStart(3,'0'),a+w*.72,y+h-10,w*.25);if(card?.imageSmall||card?.imageLarge){cardArt(card).then(im=>{x.drawImage(im,a+4,y+4,w-8,h-8);t.needsUpdate=true;}).catch(()=>{});}}return t;}
+function pageTexture(first){const c=document.createElement('canvas');c.width=900;c.height=1200;const x=c.getContext('2d'),t=texture(c),b=api.binder();x.fillStyle='#151b27';x.fillRect(0,0,900,1200);for(let i=0;i<perPage()&&first+i<b.slots.length;i++){const {a,y,w,h}=pocketRect(i),card=b.slots[first+i];x.fillStyle=card?.gradient||'#252d3b';x.fillRect(a,y,w,h);x.strokeStyle='#697184';x.lineWidth=2;x.strokeRect(a,y,w,h);x.fillStyle='#e6e8f2';x.font=`bold ${Math.min(42,w/11)}px sans-serif`;x.fillText(card?.name||'＋ Adicionar',a+8,y+Math.min(40,h*.16),w-16);x.font=`${Math.min(24,w/13)}px sans-serif`;x.fillText(String(first+i+1).padStart(3,'0'),a+w*.72,y+h-10,w*.25);if(card&&(card.imageSmall||card.imageLarge||globalThis.CardfolioArt?.missing(card).length)){cardArt(card).then(im=>{x.drawImage(im,a+4,y+4,w-8,h-8);t.needsUpdate=true;}).catch(()=>{});}}return t;}
 function sheet(side,first,depth=0,map=null){const m=new T.Mesh(new T.PlaneGeometry(W,H),mat(0xffffff,{map:map||pageTexture(first),side:T.FrontSide}));m.position.set(side*(W/2+.11),0,PAGE_Z+Math.sin(A)*W/2+depth);m.rotation.y=-side*A;m.userData={first,side};root.add(m);return m;}
 function clear(){for(const o of [...root.children]){o.traverse(m=>{m.geometry?.dispose();if(m.material){for(const a of Array.isArray(m.material)?m.material:[m.material]){a.map?.dispose();a.dispose();}}});root.remove(o);}}
 let renderedBinder=null, renderedSpread=-1, renderedCover=null;

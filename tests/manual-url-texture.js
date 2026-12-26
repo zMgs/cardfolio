@@ -26,7 +26,7 @@ async function request(u){const r=response();await relay({method:'GET',query:{ur
  mode='image';
  // Exercise the actual renderer's loader, with a simulated CORS rejection on the direct request.
  const source=fs.readFileSync(require('node:path').join(__dirname,'../binder3d.js'),'utf8');
- const loader=source.slice(source.indexOf('const imageCache='),source.indexOf('function cover('));
+ const loader=fs.readFileSync(require('node:path').join(__dirname,'../art-recovery.js'),'utf8')+'\n'+source.slice(source.indexOf('const imageCache='),source.indexOf('function cover('));
  const attempts=[];
  class FakeImage{set src(v){attempts.push(v);assert.equal(this.crossOrigin,'anonymous');queueMicrotask(async()=>{if(v===expected){this.onerror(Error('CORS'));return;}try{const target=new URL(v,'https://cardfolio-vercel.vercel.app');const result=await request(target.searchParams.get('url'));if(result.code===200)this.onload();else this.onerror(Error('relay'));}catch(e){this.onerror(e);}});}}
  const context={Image:FakeImage,location:{protocol:'https:'}};vm.createContext(context);vm.runInContext(loader+'\nthis.cardArt=cardArt;',context);

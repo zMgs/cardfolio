@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 
 root=Path(__file__).resolve().parents[1]
 src=(root/'binder3d.js').read_text()
-loader=src[src.index('const imageCache='):src.index('function cover(')]
+loader=(root/'art-recovery.js').read_text()+'\n'+src[src.index('const imageCache='):src.index('function cover(')]
 original='https://img.mypcards.com/img/2/2098/pokemon_tef_164_162/pokemon_tef_164_162_en.jpg'
 alt='https://assets.tcgdex.net/en/sv/sv05/164/high.webp'
 origin='https://cardfoliotcg.vercel.app'
