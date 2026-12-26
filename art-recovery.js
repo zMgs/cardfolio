@@ -45,22 +45,23 @@ function missing(card){
 // The relay independently revalidates paths, type, size and the server budget.
 const relayHosts=new Set(['tcgplayer-cdn.tcgplayer.com','product-images.tcgplayer.com','images.apitcg.com','optcgapi.com','www.optcgapi.com','assets.tcgdex.net','images.ygoprodeck.com','cards.scryfall.io','world.digimoncard.com','digimoncard.io','images.digimoncard.io','api.lorcana-api.com','lorcana-api.com','cdn.lorcana-api.com','en.onepiece-cardgame.com','www.onepiece-cardgame.com','onepiece-cardgame.com','images.pokemontcg.io','cmsassets.rgpub.io','img.cardcorpus.com','img.mypcards.com','repositorio.sbrauble.com','cdn.swu-db.com']);
 function relayable(value){const v=clean(value),m=v.match(/^https:\/\/([a-z0-9.-]+)\/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|webp|gif|avif)$/i);return !!m&&relayHosts.has(m[1]);}
-function display(card,small=false){const first=small?[card?.imageSmall,card?.imageLarge]:[card?.imageLarge,card?.imageSmall];return unique([...first,...first.flatMap(alternates),...missing(card)]);}
+function productArt(card){const id=card?.myp?.tcgProductId;if(!Number.isSafeInteger(id)||id<=0||id>9999999999||card.language!=='Inglês'||card.originalArt||[card.imageSmall,card.imageLarge].some(v=>typeof v==='string'&&(/^(?:cf-image:|data:)/.test(v)||/\/storage\/v1\/object\/sign\//.test(v)))||/altered art|alternate art|oversize|jumbo|signature|staff|showcase|masterball|pokeball/i.test(card.myp?.printing||''))return [];return ['https://tcgplayer-cdn.tcgplayer.com/product/'+id+'_in_1000x1000.jpg','https://product-images.tcgplayer.com/fit-in/437x437/'+id+'.jpg'];}
+function display(card,small=false){const first=small?[card?.imageSmall,card?.imageLarge]:[card?.imageLarge,card?.imageSmall];return unique([...first,...first.flatMap(alternates),...missing(card),...productArt(card)]);}
 // Dynamic exact identity resolution. Never send names, user IDs, signed URLs or custom images.
 const langCodes={'Inglês':'en','Português':'pt','Japonês':'ja','Espanhol':'es','Francês':'fr','Alemão':'de','Italiano':'it','Coreano':'ko','Russo':'ru','Chinês simplificado':'zhs','Chinês tradicional':'zht'};
-const games={'Magic: The Gathering':'magic','Pokémon':'pokemon','Star Wars: Unlimited':'star-wars-unlimited'};
+const games={'Magic: The Gathering':'magic','Pokémon':'pokemon','Star Wars: Unlimited':'star-wars-unlimited','Riftbound':'riftbound'};
 function identity(card){
  if(!card||card.originalArt||[card.imageSmall,card.imageLarge,card.image].some(v=>typeof v==='string'&&(/^(?:cf-image:|data:)/.test(v)||/\/storage\/v1\/object\/sign\//.test(v))))return null;
  if(/altered art|alternate art|oversize|jumbo|signature|staff|showcase|masterball|pokeball/i.test(card.myp?.printing||''))return null;
  let game=games[card.game],set=String(card.setCode||'').toLowerCase(),num=String(card.collectorNumber||'').toLowerCase(),lang=langCodes[card.language],total='';
- const v=[card.imageLarge,card.imageSmall,card.image].find(v=>typeof v==='string'&&standardMyp.test(v));
  // Canonical MYP URL must agree with the language. Existing records may have no MYP ID in public views.
  const m=[card.imageLarge,card.imageSmall,card.image].map(v=>clean(v)).map(v=>v.match(/^https:\/\/img\.mypcards\.com\/img\/[0-9]+\/[0-9]+\/((magic|pokemon)_([a-z0-9]+)_([a-z0-9]+)(?:_([0-9]+))?)\/\1_(en|pt|ja|es|fr|de|it|ko|ru)(?:-[0-9]{9,12})?\.(?:jpg|jpeg|png|webp)$/)).find(Boolean);
  if(m){if(game&&game!==m[2]||set&&set!==m[3]||lang&&lang!==m[6])return null;game=m[2];set=m[3];lang=m[6];if(!num)num=m[4]+(m[5]?'/'+m[5]:'');}
- if(!card.myp&&!m&&!/^(magic|pokemon|swunlimited)_/.test(num))return null;
+ if(!card.myp&&!m&&!/^(magic|pokemon|swunlimited|riftbound)_/.test(num))return null;
  if(!game||!lang||!/^[a-z0-9]{2,10}$/.test(set))return null;
  const prefix=(game==='star-wars-unlimited'?'swunlimited':game)+'_'+set+'_';
  if(num.startsWith(prefix))num=num.slice(prefix.length);
+ if(game==='riftbound'){const m=num.match(/^([a-z0-9]{2,8})-([0-9]{1,4}[a-z]?)[\/-]([0-9]{1,4})(?:-([a-z0-9]{1,12}))?$/);if(!m||m[1]!==set||lang!=='en')return null;return {game,set,num:m[2]+'-'+m[3]+(m[4]?'-'+m[4]:''),lang,total:''};}
  const n=num.match(/^([a-z0-9]{1,12})(?:\/([0-9]{1,4}))?$/);if(!n)return null;
  num=n[1];total=n[2]||'';
  if(m&&(num.replace(/^0+(?=\d)/,'')!==m[4].replace(/^0+(?=\d)/,'')||(total&&m[5]&&Number(total)!==Number(m[5]))))return null;
@@ -81,5 +82,5 @@ function lookup(i){
  if(lookups.size>=256)lookups.delete(lookups.keys().next().value);lookups.set(key,{promise,until:now+60000});pump();return promise;
 }
 function recover(card){return lookup(identity(card));}
-globalThis.CardfolioArt=Object.freeze({alternates,missing,relayable,display,identity,lookup,recover});
+globalThis.CardfolioArt=Object.freeze({alternates,missing,productArt,relayable,display,identity,lookup,recover});
 })();

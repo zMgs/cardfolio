@@ -6,8 +6,9 @@ const pk={svi:'sv01',pal:'sv02',obf:'sv03',par:'sv04',tef:'sv05',twm:'sv06',scr:
 const number=v=>String(v??'').toLowerCase().replace(/^0+(?=\d)/,'');
 function identity(q){
  const {game,set,num,lang,total=''}=q||{};
- if(!['magic','pokemon','star-wars-unlimited'].includes(game)||typeof set!=='string'||!(/^[a-z0-9]{2,10}$/).test(set)||typeof num!=='string'||!(/^[a-z0-9]{1,12}$/).test(num)||!languages.has(lang)||typeof total!=='string'||!(/^\d{0,4}$/).test(total))return null;
+ if(!['magic','pokemon','star-wars-unlimited','riftbound'].includes(game)||typeof set!=='string'||!(/^[a-z0-9]{2,10}$/).test(set)||typeof num!=='string'||!(game==='riftbound'?/^[0-9]{1,4}[a-z]?-[0-9]{1,4}(?:-[a-z0-9]{1,12})?$/:/^[a-z0-9]{1,12}$/).test(num)||!languages.has(lang)||typeof total!=='string'||!(/^\d{0,4}$/).test(total))return null;
  if(game==='pokemon'&&(!(/^(?:sv0?[1-9]|sv[0-9]{2}|swsh[0-9]{1,2}|sm[0-9]{1,2}|xy[0-9]{1,2}|bw[0-9]{1,2}|dp[0-9]{1,2}|base[0-9]|[a-z]{3})$/).test(set)||!total||!['en','pt','ja','es','fr','de','it','ko','ru'].includes(lang)))return null;
+ if(game==='riftbound'&&(lang!=='en'||total||!/^[a-z0-9]{2,8}$/.test(set)))return null;
  if(game==='star-wars-unlimited'&&(lang!=='en'||!/^\d{1,4}$/.test(num)||!(/^[a-z]{3,8}$/).test(set)))return null;
  return {game,set,num,lang,total};
 }
@@ -32,6 +33,12 @@ async function find(i){
   const c=await request('https://api.tcgdex.net/v2/'+lang+'/sets/'+id+'/'+local);
   if(!c||c.set?.id!==id||number(c.localId)!==number(num)||Number(c.set?.cardCount?.official)!==Number(total))return [];
   const base=dex(c.image,lang,id,num);return base?[base+'/high.webp',base+'/high.png',base+'/low.webp']:[];
+ }
+ if(game==='riftbound'){
+  const key=set+'-'+num,c=await request('https://api.riftcodex.com/cards/riftbound/'+key);
+  const row=c?.data&&!Array.isArray(c.data)?c.data:c;
+  if(!row||String(row.riftbound_id).toLowerCase().replace('/','-')!==key||String(row.set?.set_id).toLowerCase()!==set)return [];
+  const v=row.media?.image_url;return typeof v==='string'&&/^https:\/\/cmsassets\.rgpub\.io\/sanity\/images\/dsfx7636\/game_data_live\/[a-f0-9]{40}-[0-9]+x[0-9]+\.(png|jpg|webp)$/.test(v)?[v]:[];
  }
  const c=await request('https://api.swu-db.com/cards/'+set+'/'+number(num));
  const row=c?.data&&!Array.isArray(c.data)?c.data:c;
