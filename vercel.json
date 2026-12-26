@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": null,
+  "buildCommand": "node scripts/release-check.js",
   "outputDirectory": ".",
   "cleanUrls": true,
   "trailingSlash": false,
