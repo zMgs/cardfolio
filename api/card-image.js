@@ -6,6 +6,7 @@ const hosts = new Set(['tcgplayer-cdn.tcgplayer.com','product-images.tcgplayer.c
 function allowedImage(u,raw){
  if(u.protocol!=='https:'||u.port||u.username||u.password)return false;
  if(u.hostname==='images.pokemontcg.io')return u.href===raw&&!u.search&&!u.hash&&/^\/(?:mcd19\/6|mcd21\/25)(?:_hires)?\.png$/.test(u.pathname);
+ if(u.hostname==='cmsassets.rgpub.io')return u.href===raw&&!u.search&&!u.hash&&/^\/sanity\/images\/dsfx7636\/game_data_live\/[a-f0-9]{40}-[0-9]+x[0-9]+\.(?:png|jpg|webp)$/.test(u.pathname);
  if(u.hostname==='img.cardcorpus.com')return u.href===raw&&!u.search&&!u.hash&&/^\/s1\/(?:240|480|960)\/[a-f0-9]{32}\.avif$/.test(u.pathname);
  if(u.hostname==='img.mypcards.com')return mypImage(raw)===raw&&u.href===raw;
  if(u.hostname==='repositorio.sbrauble.com')return raw.length<=512&&u.href===raw&&!u.search&&!u.hash&&/^\/arquivos\/in\/(?:pokemon_bkp\/cd|onepiece)\/[0-9]+\/[A-Za-z0-9_-]+\.(?:[Jj][Pp][Ee]?[Gg]|[Pp][Nn][Gg]|[Ww][Ee][Bb][Pp])$/.test(u.pathname);
