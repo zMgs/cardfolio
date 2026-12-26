@@ -15,8 +15,11 @@ for(const file of ['index.html','compartilhar.html','beta.html','termos.html','p
  const s=read(file);for(const route of ['termos.html','privacidade.html','beta.html'])assert(s.includes(route),`${file}: ${route}`);
  assert.match(s,/noindex,nofollow,noarchive/);
 }
-const cfg=read('beta-config.js');assert.match(cfg,/controllerName: ''/);assert.match(cfg,/contactEmail: ''/);assert.match(cfg,/reviewed: false/);
+const cfg=read('beta-config.js');const name=cfg.match(/controllerName:\s*'([^']*)'/),email=cfg.match(/contactEmail:\s*'([^']*)'/),reviewed=cfg.match(/reviewed:\s*(true|false)/);
+assert(name&&email&&reviewed,'Explicit public contact configuration required');
+if(reviewed[1]==='true'){assert(name[1].trim().length>0);assert.match(email[1],/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/);assert(email[1].length<=254);}else{assert(!name[1]||name[1].trim().length>0);}
+assert.doesNotMatch(cfg,/\bsb_secret_|\bsb_publishable_|service_role|api[_-]?key\s*:/i);
 const info=read('beta-info.js');assert.match(info,/betaConfig.reviewed===true/);assert(!/\bfetch\(|localStorage|sessionStorage|innerHTML/.test(info));
 assert.match(info,/safeFeedbackForm/);assert.match(info,/load.disabled=true/);assert.match(info,/frame.src=url/);assert(!info.includes('location.href='));
 const auth=read('auth.js');assert.match(auth,/signInWithPassword/);assert.match(auth,/signUp/);assert.match(auth,/resetPasswordForEmail/);assert.match(auth,/betaInviteNotice/);assert.match(auth,/Cadastro disponível apenas para convidados/);
-console.log('OK: closed beta SQL structure, private hook grants, links, draft default, explicit Google Forms loading; no mailto submission, auth paths preserved (static).');
+console.log('OK: closed beta SQL structure, private hook grants, links, reviewed contact configuration, explicit Google Forms loading; no mailto submission, auth paths preserved (static).');
