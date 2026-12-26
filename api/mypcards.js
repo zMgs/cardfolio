@@ -1,6 +1,6 @@
 const {permit}=require('../server/catalog-budget');
 const cache=new Map(), calls=[];let pending=0;
-const games={"magic":"magic","pokemon":"pokemon","onepiece":"onepiece","yugioh":"yugioh","digimon":"digimon","lorcana":"lorcana","flesh-and-blood":"fab","star-wars-unlimited":"swunlimited","riftbound":"riftbound","gundam":"gundam","union-arena":"unionarena","cardfight-vanguard":"vanguard","dragon-ball-super-masters":"dbsmasters","dragon-ball-super-fusion-world":"dbsfusion","weiss":"weissschwarz"};
+const games={"magic":"magic","pokemon":"pokemon","onepiece":"onepiece","yugioh":"yugioh","lorcana":"lorcana","star-wars-unlimited":"swunlimited","riftbound":"riftbound","gundam":"gundam","union-arena":"unionarena","weiss":"weissschwarz"};
 const {image}=require('../server/myp-image');
 function imageStatus(cards){
  const out={provided:0,accepted:0,missing:0,rejected:0,reasons:{}};
@@ -18,7 +18,7 @@ module.exports=async(req,res)=>{
  const q=req.query?.q;if(typeof q!=='string'||!q.trim()||q.length>120)return res.status(400).json({error:'Nome inválido'});
  const catalog=req.query?.catalog==='1',game=req.query?.game??'magic';
  if(!Object.hasOwn(games,game)||(!catalog&&game!=='magic')||(catalog&&(q.trim().length<3||!process.env.MYPCARDS_API_KEY)))return res.status(catalog&&Object.hasOwn(games,game)&&!process.env.MYPCARDS_API_KEY?503:400).json({error:'Consulta MYP indisponível ou inválida.'});
- const key=JSON.stringify([catalog,game,q.trim()]), hit=cache.get(key), now=Date.now();
+ const key=JSON.stringify([catalog,game,q.trim().normalize('NFC').toLowerCase()]), hit=cache.get(key), now=Date.now();
  if(hit&&now-hit.time<300000)return res.status(200).json(hit.data);
  while(calls.length&&now-calls[0]>=60000)calls.shift();
  if(calls.length>=8||pending>=2)return res.status(429).json({error:'Aguarde um minuto e tente novamente.'});

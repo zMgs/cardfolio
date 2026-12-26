@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const {reserve}=require('../server/catalog-budget');
-const routes=[['catalog','catalog-search',{game:'gundam',q:'test'}],['legacy','legacy-search',{game:'digimon',q:'test'}],['image','card-image',{url:'https://cards.scryfall.io/test.jpg'}],['myp','mypcards',{q:'test'}]];
+const routes=[['catalog','catalog-search',{game:'gundam',q:'test'}],['legacy','legacy-search',{game:'yugioh',q:'test'}],['image','card-image',{url:'https://cards.scryfall.io/test.jpg'}],['myp','mypcards',{q:'test'}]];
 const res=()=>({headers:{},setHeader(k,v){this.headers[k]=v;},status(n){this.code=n;return this;},json(v){this.body=v;return this;},end(){return this;}});
 (async()=>{
  process.env.SUPABASE_URL='https://example.supabase.co';process.env.SUPABASE_PUBLISHABLE_KEY='sb_publishable_test';process.env.APITCG_API_KEY='test-only';delete process.env.CARDFOLIO_CATALOG_BUDGET_TOKEN;

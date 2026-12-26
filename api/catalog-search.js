@@ -1,6 +1,6 @@
 const {permit}=require('../server/catalog-budget');
 function riotArt(v){try{const u=new URL(v);if(u.protocol!=='https:'||u.hostname!=='cmsassets.rgpub.io'||u.username||u.password||u.port||u.hash||!/^\/sanity\/images\/dsfx7636\/game_data_live\/[a-f0-9]{40}-[0-9]+x[0-9]+\.(?:png|jpg|webp)$/.test(u.pathname))return '';u.search='';return u.href;}catch{return '';}}
-const games=new Set(['flesh-and-blood','star-wars-unlimited','riftbound','gundam','union-arena','final-fantasy-tcg','cardfight-vanguard','dragon-ball-super-masters','dragon-ball-super-fusion-world']);
+const games=new Set(['star-wars-unlimited','riftbound','gundam','union-arena']);
 module.exports=async(req,res)=>{
  if(req.method!=='GET')return res.status(405).end();
  const {game,q}=req.query;

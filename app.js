@@ -232,7 +232,7 @@ function mypSupplementalArt(item,game,previous=[],language=''){
  }
  return [...new Set(urls.filter(Boolean))];
 }
-function mypGames(){return {"magic":["magic","Magic: The Gathering"],"pokemon":["pokemon","Pokémon"],"onepiece":["onepiece","One Piece"],"yugioh":["yugioh","Yu-Gi-Oh!"],"digimon":["digimon","Digimon"],"lorcana":["lorcana","Disney Lorcana"],"flesh-and-blood":["fab","Flesh and Blood"],"star-wars-unlimited":["swunlimited","Star Wars: Unlimited"],"riftbound":["riftbound","Riftbound"],"gundam":["gundam","Gundam Card Game"],"union-arena":["unionarena","Union Arena"],"cardfight-vanguard":["vanguard","Cardfight!! Vanguard"],"dragon-ball-super-masters":["dbsmasters","Dragon Ball Super Masters"],"dragon-ball-super-fusion-world":["dbsfusion","Dragon Ball Super Fusion World"],"weiss":["weissschwarz","Weiss Schwarz"]};}
+function mypGames(){return {"magic":["magic","Magic: The Gathering"],"pokemon":["pokemon","Pokémon"],"onepiece":["onepiece","One Piece"],"yugioh":["yugioh","Yu-Gi-Oh!"],"lorcana":["lorcana","Disney Lorcana"],"star-wars-unlimited":["swunlimited","Star Wars: Unlimited"],"riftbound":["riftbound","Riftbound"],"gundam":["gundam","Gundam Card Game"],"union-arena":["unionarena","Union Arena"],"weiss":["weissschwarz","Weiss Schwarz"]};}
 function mypNorm(v){return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
 function mypNumberKey(v){return mypNorm(v).replace(/\d+/g,n=>n.replace(/^0+(?=\d)/,''));}
 function mypLocalNumber(v,set,game){
@@ -314,6 +314,7 @@ function mypSpecificArt(item,game,p){
  return id?[corpusImage(id,480),corpusImage(id,960)]:[];
 }
 function mypCatalogRows(cards,game,checkedAt,previous=[]){
+ if(!Object.hasOwn(mypGames(),game))return [];
  const names=Object.fromEntries(Object.entries(mypGames()).map(([k,v])=>[k,v[1]])), langs={Portuguese:'Português',English:'Inglês',Japanese:'Japonês',Spanish:'Espanhol',French:'Francês',German:'Alemão',Germany:'Alemão',Italian:'Italiano',Chinese:'Chinês',Korean:'Coreano',Thai:'Tailandês',Indonesian:'Indonésio',Russian:'Russo',Unknown:'Não informado'};
  const seen=new Set(),rows=[];
  for(const item of cards){

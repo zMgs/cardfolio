@@ -7,12 +7,13 @@ LANGUAGE sql IMMUTABLE SET search_path='' AS $body$
   SELECT CASE WHEN length(v)<=512 AND v ~ '^https://cards\.scryfall\.io/[A-Za-z0-9_./-]+\.(jpg|jpeg|png|webp)[?][0-9]{9,12}$'
    THEN split_part(v,'?',1) ELSE v END AS url
  )
- SELECT CASE WHEN length(url)<=512 AND url ~ '^https://repositorio[.]sbrauble[.]com/arquivos/in/(?:pokemon_bkp/cd|onepiece)/[0-9]+/[A-Za-z0-9_-]+[.](?:[Jj][Pp][Ee]?[Gg]|[Pp][Nn][Gg]|[Ww][Ee][Bb][Pp])$' THEN url
- WHEN length(url)<=512 AND url ~ $rx$^https://img[.]cardcorpus[.]com/s1/(240|480|960)/[a-f0-9]{32}[.]avif$rx$ THEN url
- WHEN length(url)<=512 AND url ~ $rx$^https://cmsassets[.]rgpub[.]io/sanity/images/dsfx7636/game_data_live/[a-f0-9]{40}-[0-9]+x[0-9]+[.](png|jpg|webp)$rx$ THEN url
- WHEN length(url)<=512 AND url ~ $rx$^https://images[.]pokemontcg[.]io/(mcd19/6|mcd21/25)(_hires)?[.]png$rx$ THEN url
- WHEN length(url)<=512 AND url ~ $rx$^https://img[.]mypcards[.]com/img/[1-9][0-9]{0,2}/[0-9]+/([A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+){0,2})/(?:\1_(?:pt|en|ja|jp|es|fr|de|it|ko|zh|zhs|zht)(?:-[0-9]{9,12})?|[0-9]+_in_1000x1000)[.](jpg|jpeg|png|webp)$rx$ THEN url
- WHEN length(url)<=512 AND url ~ $rx$^https://img[.]mypcards[.]com/produtos/[1-9][0-9]{0,9}_(pt|en)[.](jpg|jpeg|png|webp)$rx$ THEN url
+ SELECT CASE WHEN url ~ '[?#[:space:]]' OR url ~ '[.][.]' THEN NULL
+ WHEN length(url)<=512 AND url ~ '^https://repositorio[.]sbrauble[.]com/arquivos/in/(?:pokemon_bkp/cd|onepiece)/[0-9]+/[A-Za-z0-9_-]+[.](?:[Jj][Pp][Ee]?[Gg]|[Pp][Nn][Gg]|[Ww][Ee][Bb][Pp])$' THEN url
+ WHEN length(url)<=512 AND url ~ '^https://img[.]cardcorpus[.]com/s1/(240|480|960)/[a-f0-9]{32}[.]avif$' THEN url
+ WHEN length(url)<=512 AND url ~ '^https://cmsassets[.]rgpub[.]io/sanity/images/dsfx7636/game_data_live/[a-f0-9]{40}-[0-9]+x[0-9]+[.](png|jpg|webp)$' THEN url
+ WHEN length(url)<=512 AND url ~ '^https://images[.]pokemontcg[.]io/(mcd19/6|mcd21/25)(_hires)?[.]png$' THEN url
+ WHEN length(url)<=512 AND url ~ '^https://img[.]mypcards[.]com/img/[1-9][0-9]{0,2}/[0-9]+/([A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+){0,2})/(?:\1_(?:pt|en|ja|jp|es|fr|de|it|ko|zh|zhs|zht)(?:-[0-9]{9,12})?|[0-9]+_in_1000x1000)[.](jpg|jpeg|png|webp)$' THEN url
+ WHEN length(url)<=512 AND url ~ '^https://img[.]mypcards[.]com/produtos/[1-9][0-9]{0,9}_(pt|en)[.](jpg|jpeg|png|webp)$' THEN url
  WHEN length(url)<=512 AND url ~ '^https://(cards\.scryfall\.io|assets\.tcgdex\.net|images\.ygoprodeck\.com|images\.apitcg\.com|tcgplayer-cdn\.tcgplayer\.com|product-images\.tcgplayer\.com|optcgapi\.com|www\.optcgapi\.com|world\.digimoncard\.com|images\.digimoncard\.io|cdn\.lorcana-api\.com|api\.lorcana-api\.com|lorcana-api\.com|en\.onepiece-cardgame\.com|www\.onepiece-cardgame\.com|onepiece-cardgame\.com)/[A-Za-z0-9_./-]+\.(jpg|jpeg|png|webp)$' AND url !~ '\.\.' THEN url ELSE NULL END FROM normalized
 $body$;
 REVOKE ALL ON FUNCTION public.cardfolio_share_image_v10(text) FROM PUBLIC,anon,authenticated,service_role;

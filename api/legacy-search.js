@@ -6,7 +6,7 @@ const request=async(url,headers={})=>{const r=await fetch(url,{headers,redirect:
 module.exports=async(req,res)=>{
  if(req.method!=='GET')return res.status(405).end();
  const {game,q,lang=''}=req.query;
- if(!['yugioh','digimon'].includes(game)||typeof q!=='string'||q.trim().length<2||q.length>100)return res.status(400).json({error:'Consulta inválida.'});
+ if(game!=='yugioh'||typeof q!=='string'||q.trim().length<2||q.length>100)return res.status(400).json({error:'Consulta inválida.'});
  if(!await permit('legacy',res))return;
  try{
  let data=[];
