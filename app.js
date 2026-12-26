@@ -206,7 +206,29 @@ function catalogLanguage(code){return ({pt:'Português',en:'Inglês',ja:'Japonê
 function filteredResults(rows,set,num,lang){const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();const language=c=>c.normalized?.language||catalogLanguage(c.lang);const wanted=lang==='unknown'?'Não informado':catalogLanguage(lang);return rows.map((c,i)=>({c,i})).filter(({c})=>(!set||norm(c.set_name+' '+(c.set||c.normalized?.setCode||'')).includes(norm(set)))&&(!num||norm(c.collector_number).includes(norm(num)))&&(!lang||language(c)===wanted)).sort((a,b)=>{const rank=c=>language(c)==='Português'?0:language(c)==='Inglês'?1:2;return rank(a.c)-rank(b.c);});}
 let mypCatalogActive=false,mypCatalogPrevious=[];
 function resetMypCatalog(){mypCatalogActive=false;mypCatalogPrevious=[];const b=$('mypCatalogSearch');if(b){b.hidden=!['magic','pokemon','onepiece'].includes($('catalogGame').value);b.textContent='Buscar na MYP Cards (nome exato)';b.disabled=false;}$('mypCatalogNote')&&($('mypCatalogNote').textContent='');}
-function mypCatalogRows(cards,game,checkedAt){
+// Supplemental art never changes the MYP product identity, language, finish or price.
+function mypSupplementalArt(item,game,previous=[]){
+ if(game!=='pokemon')return [];
+ const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ const set=norm(item.edition_code);
+ const code=String(item.card_code||'').trim().toLowerCase();
+ const m=code.match(/^pokemon_([a-z0-9-]+)_([a-z0-9-]+)(?:\/([0-9]+))?$/);
+ if(!m||m[1]!==set)return [];
+ const num=v=>String(v||'').split('/')[0].trim().toLowerCase().replace(/^0+(?=\d)/,'');
+ const name=new Set([norm(item.name_en),norm(item.name_pt)].filter(Boolean));
+ const editions=new Set([norm(item.edition_en),norm(item.edition_pt)].filter(Boolean));
+ const urls=[];
+ // These exact promotional printings are verified in PokemonTCG/pokemon-tcg-data.
+ if(name.has('pikachu')&&((set==='mcd19'&&num(m[2])==='6'&&m[3]==='12')||(set==='mcd21'&&num(m[2])==='25'&&m[3]==='25')))urls.push('https://images.pokemontcg.io/'+set+'/'+num(m[2])+'_hires.png','https://images.pokemontcg.io/'+set+'/'+num(m[2])+'.png');
+ // Reuse the existing TCGdex results only when name, edition and number agree.
+ for(const entry of previous){
+  const c=entry.normalized;
+  if(c?.game!=='Pokémon'||!name.has(norm(c.name))||!editions.has(norm(c.setName))||num(c.collectorNumber)!==num(m[2]))continue;
+  for(const url of [c.imageLarge,c.imageSmall])if(typeof url==='string'&&url.length<=512&&/^https:\/\/assets\.tcgdex\.net\/[A-Za-z0-9_./-]+\.(?:webp|png|jpg)$/.test(url)&&!url.includes('..'))urls.push(url);
+ }
+ return [...new Set(urls)];
+}
+function mypCatalogRows(cards,game,checkedAt,previous=[]){
  const names={magic:'Magic: The Gathering',pokemon:'Pokémon',onepiece:'One Piece'}, langs={Portuguese:'Português',English:'Inglês',Japanese:'Japonês',Spanish:'Espanhol',French:'Francês',German:'Alemão',Italian:'Italiano'};
  const seen=new Set(),rows=[];
  for(const item of cards){
@@ -217,7 +239,7 @@ function mypCatalogRows(cards,game,checkedAt){
    if(typeof name!=='string'||!name.trim())continue;
    const id=JSON.stringify([Number(item.internal_code),p.language,p.printing]);if(seen.has(id))continue;seen.add(id);
    const preferred=p.language==='Portuguese'?item.img_pt:p.language==='English'?item.img_en:'';
-   const imageCandidates=[...new Set([preferred,item.img_en,item.img_pt].filter(Boolean))];
+   const imageCandidates=[...new Set([preferred,item.img_en,item.img_pt,...mypSupplementalArt(item,game,previous)].filter(Boolean))];
    const image=imageCandidates[0]||'';
    const imageFallback=!!image&&!preferred;
    const card=cleanCard({name,game:names[game],setName:(p.language==='Portuguese'?item.edition_pt:item.edition_en)||item.edition_en||item.edition_pt||item.edition_code,setCode:item.edition_code,collectorNumber:item.card_code,language:langs[p.language],foil:p.printing==='Foil',condition:'Não informada',imageSmall:image,imageLarge:image,myp:{id:item.internal_code,min:mypNumber(p.min_price),avg:null,checkedAt},recordedAt:new Date().toISOString()});
@@ -234,7 +256,8 @@ function nextMypResultArt(row,url){
  const i=row.imageCandidates.indexOf(url);
  return i>=0?row.imageCandidates[i+1]||'':'';
 }
-function mypArtLabel(row){return row.imageFallback?' · Arte ilustrativa em outro idioma':row.image_uris.small?'':' · Arte indisponível';}
+function supplementalArtSource(url){return /^https:\/\/images\.pokemontcg\.io\//.test(url||'')?'Pokémon TCG API':/^https:\/\/assets\.tcgdex\.net\//.test(url||'')?'TCGdex':'';}
+function mypArtLabel(row){const source=supplementalArtSource(row.image_uris.small);return source?' · Arte de referência: '+source+' (idioma/acabamento podem variar)':row.imageFallback?' · Arte ilustrativa em outro idioma':row.image_uris.small?'':' · Arte indisponível';}
 function probeMypArt(url){
  return new Promise(resolve=>{
   if(!url)return resolve(false);
@@ -266,7 +289,7 @@ async function selectMypResult(node,result){
   if(!dialog.open||!node.isConnected||searchResults!==results||targetSlot!==slot||activeBinder().id!==binder||!$('searchTab').classList.contains('active'))return;
   setMypResultArt(result,url);
   if(!url&&!window.confirm('A arte desta impressão está indisponível. Adicionar sem imagem?'))return;
-  if(result.imageFallback&&!window.confirm('A arte disponível é de outro idioma, da mesma impressão. Adicionar com essa imagem ilustrativa?'))return;
+  const artSource=supplementalArtSource(url);if(artSource&&!window.confirm('Arte de referência da mesma edição e número, fornecida por '+artSource+'. Idioma e acabamento visual podem variar. Adicionar?'))return;if(!artSource&&result.imageFallback&&!window.confirm('A arte disponível é de outro idioma, da mesma impressão. Adicionar com essa imagem ilustrativa?'))return;
   addCard(result.normalized);
  }finally{node.disabled=false;}
 }
@@ -280,7 +303,7 @@ async function searchMypCatalog(){
   const r=await fetch('/api/mypcards?'+new URLSearchParams({game,q:query,catalog:'1'}),{signal:controller.signal});const d=await r.json();
   if(controller.signal.aborted||!$('addDialog').open||$('catalogGame').value!==game||$('searchInput').value.trim()!==query)return;
   if(!r.ok||!Array.isArray(d.cards))throw Error(d.error||'Consulta indisponível.');
-  const rows=mypCatalogRows(d.cards,game,d.checkedAt);
+  const rows=mypCatalogRows(d.cards,game,d.checkedAt,mypCatalogPrevious);
   if(!rows.length){note.textContent='Nenhuma variante Normal/Foil com idioma identificado. O catálogo anterior continua disponível.';return;}
   mypCatalogActive=true;searchResults=rows;button.textContent='Voltar ao catálogo anterior';note.textContent='Dados: MYP Cards · Menor preço NM por idioma e acabamento. A imagem disponível será salva com a carta.';renderSearchResults();
  }catch(e){if(!controller.signal.aborted)note.textContent='MYP Cards indisponível. O catálogo anterior continua disponível.';}
@@ -353,7 +376,8 @@ function movePreview(x,y){const node=$('hoverPreview');const w=240,h=385;node.st
 function hidePreview(){$('hoverPreview').classList.remove('visible');$('hoverPreview').setAttribute('aria-hidden','true');}
 function renderDetails(){
   const card=activeBinder().slots[activeDetailSlot];if(!card){closeModal('detailsDialog');return;}
-  const source=!card.demo&&(card.myp||[card.imageSmall,card.imageLarge].some(v=>/^https:\/\/img\.mypcards\.com\/img\//.test(v||'')))?mypCredit:card.demo?'Exemplo ilustrativo. Não corresponde a uma impressão cadastrada.':card.scryfallUrl?`Dados da carta: <a href="${esc(card.scryfallUrl)}" target="_blank" rel="noopener noreferrer">Scryfall ${svg('external-link')}</a>`:'Cadastro criado manualmente.';
+  const artCredit=[card.imageSmall,card.imageLarge].some(v=>supplementalArtSource(v)==='Pokémon TCG API')?' · Arte: <a href="https://pokemontcg.io" target="_blank" rel="noopener noreferrer">Pokémon TCG API</a>':[card.imageSmall,card.imageLarge].some(v=>supplementalArtSource(v)==='TCGdex')?' · Arte: <a href="https://tcgdex.net" target="_blank" rel="noopener noreferrer">TCGdex</a>':'';
+  const source=!card.demo&&(card.myp||[card.imageSmall,card.imageLarge].some(v=>/^https:\/\/img\.mypcards\.com\/img\//.test(v||'')))?mypCredit+artCredit:card.demo?'Exemplo ilustrativo. Não corresponde a uma impressão cadastrada.':card.scryfallUrl?`Dados da carta: <a href="${esc(card.scryfallUrl)}" target="_blank" rel="noopener noreferrer">Scryfall ${svg('external-link')}</a>`:'Cadastro criado manualmente.';
   const img=(detailBack?safeUrl(card.imageBack):(safeUrl(card.imageLarge)||safeUrl(card.imageSmall)));
   const fields=[['TCG',card.game],['Coleção',card.setName],['Número',card.collectorNumber],['Raridade',card.rarity],['Estado de Conservação',card.condition],['Idioma',card.language],['Acabamento',card.foil?'Foil':'Normal'],['Espaço no fichário',String(activeDetailSlot+1).padStart(3,'0')]];
   $('detailsContent').innerHTML=`<div class="details-layout"><div class="details-art">${img?`<img src="${esc(img)}" alt="${esc(card.name)}">`:''}<div class="card-fallback ${img?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6552a0')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Prévia ilustrativa':card.game)}</span></div></div><div class="details-data"><div class="details-data-top"><div><div class="modal-eyebrow">FICHA DA CARTA</div><h2 id="detailsDialogTitle">${esc(card.name)}</h2><p class="details-sub">${esc(card.setName||'Sem coleção')}</p></div><button class="close-button" data-close="detailsDialog" aria-label="Fechar">${svg('x')}</button></div><div class="detail-price"><small>${card.priceBrl!=null?'PREÇO INFORMADO · BRL':card.myp?.min!=null?'MYP CARDS · BRL':'REFERÊNCIA CONVERTIDA · BRL'}</small><strong>${esc(card.demo?'Demonstração':price(brl(card)))}</strong></div>${acquisitionPanel(card)}${mypPanel(card)}<div class="detail-grid">${fields.map(([label,value])=>`<div class="detail-field"><small>${esc(label)}</small><strong${label==='Espaço no fichário'?' id="detailSlotNumber"':''}>${esc(value||'Não informado')}</strong></div>`).join('')}</div><div class="detail-actions"><button class="button button-primary" id="editCardButton">${svg('pencil')} Editar</button>${card.imageBack?`<button class="button button-ghost" id="flipCardFace">${svg('refresh-cw')} Virar</button>`:''}<button class="button button-danger" id="removeCardButton">${svg('trash')} Remover</button></div><div class="details-source">${source}</div></div></div>`;
