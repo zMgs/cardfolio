@@ -37,10 +37,12 @@ host.append(displayLayer);
 const pageDisplay=new WeakMap();
 async function displayFallback(card){
  const rules=globalThis.CardfolioArt;
- const candidates=[...new Set([...(rules?.display(card)||[card.imageLarge,card.imageSmall]),...(await rules?.recover(card)||[])])].filter(v=>typeof v==='string'&&/^(https:\/\/|data:image\/jpeg;base64,)/i.test(v));
+ const candidates=[...new Set(rules?.display(card)||[card.imageLarge,card.imageSmall])].filter(v=>typeof v==='string'&&/^(https:\/\/|data:image\/jpeg;base64,)/i.test(v));
+ for(let pass=0;pass<2;pass++){
+ if(pass===1)candidates.splice(0,candidates.length,...(await rules?.recover(card)||[]).filter(v=>!candidates.includes(v)));
  for(const url of candidates){
   try{return await new Promise((resolve,reject)=>{const im=new Image();im.referrerPolicy='no-referrer';const timer=setTimeout(()=>done(false),5000);function done(ok){clearTimeout(timer);im.onload=im.onerror=null;if(ok)resolve(im);else reject(Error('Image unavailable'));}im.onload=()=>done(true);im.onerror=()=>done(false);im.src=url;});}catch{}
- }
+ }}
  return null;
 }
 function quadMatrix(p,w,h){
@@ -59,14 +61,14 @@ function updateDisplayLayer(){
     const corners=[[a+4,y+4],[a+w-4,y+4],[a+w-4,y+h-4],[a+4,y+h-4]].map(([x,y])=>{const q=new T.Vector3(W*(x/900-.5),H*(.5-y/1200),.004);page.localToWorld(q);q.project(camera);return {x:(q.x+1)*width/2,y:(1-q.y)*height/2,z:q.z};});
     if(corners.some(q=>q.z<-1||q.z>1))continue;
     const transform=quadMatrix(corners,276,376);if(!transform)continue;
-    if(im.parentNode!==displayLayer){im.alt='';im.draggable=false;im.style.cssText='position:absolute;left:0;top:0;width:276px;height:376px;object-fit:fill;transform-origin:0 0;pointer-events:none';displayLayer.append(im);}
+    if(im.parentNode!==displayLayer){im.alt='';im.draggable=false;im.style.cssText='position:absolute;left:0;top:0;width:276px;height:376px;object-fit:fill;transform-origin:0 0;pointer-events:none';displayLayer.append(im);record.transform='';}
     if(record.transform!==transform){im.style.transform=transform;record.transform=transform;}active.add(im);
    }
   }
  }
  for(const im of [...displayLayer.children])if(!active.has(im))im.remove();
 }
-function pageTexture(first){const c=document.createElement('canvas');c.width=900;c.height=1200;const x=c.getContext('2d'),t=texture(c),b=api.binder();const fallback=[];pageDisplay.set(t,fallback);x.fillStyle='#151b27';x.fillRect(0,0,900,1200);for(let i=0;i<perPage()&&first+i<b.slots.length;i++){const {a,y,w,h}=pocketRect(i),card=b.slots[first+i];x.fillStyle=card?.gradient||'#252d3b';x.fillRect(a,y,w,h);x.strokeStyle='#697184';x.lineWidth=2;x.strokeRect(a,y,w,h);x.fillStyle='#e6e8f2';x.font=`bold ${Math.min(42,w/11)}px sans-serif`;x.fillText(card?.name||'＋ Adicionar',a+8,y+Math.min(40,h*.16),w-16);x.font=`${Math.min(24,w/13)}px sans-serif`;x.fillText(String(first+i+1).padStart(3,'0'),a+w*.72,y+h-10,w*.25);if(card&&(card.imageSmall||card.imageLarge||globalThis.CardfolioArt?.missing(card).length||globalThis.CardfolioArt?.productArt(card).length||globalThis.CardfolioArt?.identity(card))){cardArt(card).then(im=>{x.drawImage(im,a+4,y+4,w-8,h-8);t.needsUpdate=true;}).catch(async()=>{const im=await displayFallback(card);if(im)fallback.push({im,rect:{a,y,w,h},index:first+i});});}}return t;}
+function pageTexture(first){const c=document.createElement('canvas');c.width=900;c.height=1200;const x=c.getContext('2d'),t=texture(c),b=api.binder();const fallback=[];pageDisplay.set(t,fallback);x.fillStyle='#151b27';x.fillRect(0,0,900,1200);for(let i=0;i<perPage()&&first+i<b.slots.length;i++){const {a,y,w,h}=pocketRect(i),card=b.slots[first+i];x.fillStyle=card?.gradient||'#252d3b';x.fillRect(a,y,w,h);x.strokeStyle='#697184';x.lineWidth=2;x.strokeRect(a,y,w,h);x.fillStyle='#e6e8f2';x.font=`bold ${Math.min(42,w/11)}px sans-serif`;x.fillText(card?.name||'＋ Adicionar',a+8,y+Math.min(40,h*.16),w-16);x.font=`${Math.min(24,w/13)}px sans-serif`;x.fillText(String(first+i+1).padStart(3,'0'),a+w*.72,y+h-10,w*.25);if(card&&(card.imageSmall||card.imageLarge||globalThis.CardfolioArt?.missing(card).length||globalThis.CardfolioArt?.productArt(card).length||globalThis.CardfolioArt?.identity(card))){let painted=false,started=false,record=null;const show=async()=>{if(painted||started)return;started=true;const im=await displayFallback(card);if(im&&!painted){record={im,rect:{a,y,w,h},index:first+i};fallback.push(record);}};const timer=setTimeout(()=>void show(),900);cardArt(card).then(im=>{x.drawImage(im,a+4,y+4,w-8,h-8);t.needsUpdate=true;painted=true;clearTimeout(timer);if(record){const j=fallback.indexOf(record);if(j>=0)fallback.splice(j,1);record.im.remove();}}).catch(()=>{clearTimeout(timer);void show();});}}return t;}
 function sheet(side,first,depth=0,map=null){const m=new T.Mesh(new T.PlaneGeometry(W,H),mat(0xffffff,{map:map||pageTexture(first),side:T.FrontSide}));m.position.set(side*(W/2+.11),0,PAGE_Z+Math.sin(A)*W/2+depth);m.rotation.y=-side*A;m.userData={first,side};root.add(m);return m;}
 function clear(){for(const o of [...root.children]){o.traverse(m=>{m.geometry?.dispose();if(m.material){for(const a of Array.isArray(m.material)?m.material:[m.material]){a.map?.dispose();a.dispose();}}});root.remove(o);}}
 let renderedBinder=null, renderedSpread=-1, renderedCover=null;
