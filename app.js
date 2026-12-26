@@ -216,9 +216,11 @@ function mypCatalogRows(cards,game,checkedAt){
    const name=(p.language==='Portuguese'?item.name_pt:item.name_en)||item.name_en||item.name_pt;
    if(typeof name!=='string'||!name.trim())continue;
    const id=JSON.stringify([Number(item.internal_code),p.language,p.printing]);if(seen.has(id))continue;seen.add(id);
-   const image=p.language==='Portuguese'?item.img_pt:p.language==='English'?item.img_en:'';
+   const preferred=p.language==='Portuguese'?item.img_pt:p.language==='English'?item.img_en:'';
+   const image=preferred||item.img_en||item.img_pt||'';
+   const imageFallback=!!image&&!preferred;
    const card=cleanCard({name,game:names[game],setName:(p.language==='Portuguese'?item.edition_pt:item.edition_en)||item.edition_en||item.edition_pt||item.edition_code,setCode:item.edition_code,collectorNumber:item.card_code,language:langs[p.language],foil:p.printing==='Foil',condition:'Não informada',myp:{id:item.internal_code,min:mypNumber(p.min_price),avg:null,checkedAt},recordedAt:new Date().toISOString()});
-   rows.push({name:card.name,set_name:card.setName,collector_number:card.collectorNumber,rarity:card.rarity,image_uris:{small:image||''},normalized:card,mypCatalog:true,printing:p.printing});
+   rows.push({name:card.name,set_name:card.setName,collector_number:card.collectorNumber,rarity:card.rarity,image_uris:{small:image||''},normalized:card,mypCatalog:true,printing:p.printing,imageFallback});
   }
  }
  return rows;
@@ -244,7 +246,7 @@ function renderSearchResults(){
   if(!visible.length){$('searchResults').innerHTML=emptySearch('Nenhuma impressão encontrada','Tente pesquisar outro nome ou cadastrar a carta manualmente.');return;}
   $('searchResults').innerHTML=visible.map(({c,i})=>{
     const images=c.image_uris||c.card_faces?.[0]?.image_uris||{};
-    return `<button class="result-item" data-result="${i}"><span class="result-img">${safeUrl(images.small)?`<img src="${esc(safeUrl(images.small))}" alt="" loading="lazy">`:svg('layers')}</span><span class="result-info"><strong>${esc(c.name)}</strong><small>${esc(c.set_name||'Sem coleção')} · #${esc(c.collector_number||'—')} · ${esc((c.rarity||'').toUpperCase())} · ${esc(c.normalized?.language||catalogLanguage(c.lang))}${c.mypCatalog?' · '+esc(c.printing)+' · MYP Cards':''}</small></span><span class="result-price">${esc(price(c.mypCatalog?brl(c.normalized):brl({priceUsd:c.prices?.usd})))}</span></button>`;
+    return `<button class="result-item" data-result="${i}"><span class="result-img">${safeUrl(images.small)?`<img src="${esc(safeUrl(images.small))}" alt="" loading="lazy">`:svg('layers')}</span><span class="result-info"><strong>${esc(c.name)}</strong><small>${esc(c.set_name||'Sem coleção')} · #${esc(c.collector_number||'—')} · ${esc((c.rarity||'').toUpperCase())} · ${esc(c.normalized?.language||catalogLanguage(c.lang))}${c.mypCatalog?' · '+esc(c.printing)+' · MYP Cards'+(c.imageFallback?' · Arte ilustrativa em outro idioma':''):''}</small></span><span class="result-price">${esc(price(c.mypCatalog?brl(c.normalized):brl({priceUsd:c.prices?.usd})))}</span></button>`;
   }).join('');
 }
 function searchDebounced(query){
