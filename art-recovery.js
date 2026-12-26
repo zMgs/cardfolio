@@ -54,9 +54,9 @@ function identity(card){
  if(!card||card.originalArt||[card.imageSmall,card.imageLarge,card.image].some(v=>typeof v==='string'&&(/^(?:cf-image:|data:)/.test(v)||/\/storage\/v1\/object\/sign\//.test(v))))return null;
  if(/altered art|alternate art|oversize|jumbo|signature|staff|showcase|masterball|pokeball/i.test(card.myp?.printing||''))return null;
  let game=games[card.game],set=String(card.setCode||'').toLowerCase(),num=String(card.collectorNumber||'').toLowerCase(),lang=langCodes[card.language],total='';
- // Canonical MYP URL must agree with the language. Existing records may have no MYP ID in public views.
+ // Canonical MYP URL must agree with the set and number; prefer the saved card language. Existing records may have no MYP ID in public views.
  const m=[card.imageLarge,card.imageSmall,card.image].map(v=>clean(v)).map(v=>v.match(/^https:\/\/img\.mypcards\.com\/img\/[0-9]+\/[0-9]+\/((magic|pokemon)_([a-z0-9]+)_([a-z0-9]+)(?:_([0-9]+))?)\/\1_(en|pt|ja|es|fr|de|it|ko|ru)(?:-[0-9]{9,12})?\.(?:jpg|jpeg|png|webp)$/)).find(Boolean);
- if(m){if(game&&game!==m[2]||set&&set!==m[3]||lang&&lang!==m[6])return null;game=m[2];set=m[3];lang=m[6];if(!num)num=m[4]+(m[5]?'/'+m[5]:'');}
+ if(m){if(game&&game!==m[2]||set&&set!==m[3])return null;game=m[2];set=m[3];lang=lang||m[6];if(!num)num=m[4]+(m[5]?'/'+m[5]:'');}
  if(!card.myp&&!m&&!/^(magic|pokemon|swunlimited|riftbound|onepiece|one|lorcana)_/.test(num))return null;
  if(game==='onepiece')set=set.replace('-','');
  if(!game||!lang||!(game==='lorcana'?/^0?[1-9][0-9]?$/:/^[a-z0-9]{2,10}$/).test(set))return null;

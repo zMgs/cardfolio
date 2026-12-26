@@ -12,7 +12,7 @@ function box(w,h,d,m,x,y,z,parent=root){const o=new T.Mesh(new T.BoxGeometry(w,h
 function texture(c){const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;}
 const imageCache=new Map(),resolvedArt=new Map();
 // The shared identity rules are loaded before the renderer.
-function loadArt(url){if(!url)return Promise.reject(Error('empty'));if(imageCache.has(url))return imageCache.get(url);const promise=new Promise((resolve,reject)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>resolve(im);im.onerror=reject;im.src=url;});if(imageCache.size>=128)imageCache.delete(imageCache.keys().next().value);imageCache.set(url,promise);promise.catch(()=>{if(imageCache.get(url)===promise)imageCache.delete(url);});return promise;}
+function loadArt(url){if(!url)return Promise.reject(Error('empty'));if(imageCache.has(url))return imageCache.get(url);const promise=new Promise((resolve,reject)=>{const im=new Image();im.crossOrigin='anonymous';const timer=typeof setTimeout==='function'?setTimeout(()=>finish(false),6500):null;function finish(ok){if(timer!==null)clearTimeout(timer);im.onload=im.onerror=null;if(ok)resolve(im);else reject(Error('Image unavailable'));}im.onload=()=>finish(true);im.onerror=()=>finish(false);im.src=url;});if(imageCache.size>=128)imageCache.delete(imageCache.keys().next().value);imageCache.set(url,promise);promise.catch(()=>{if(imageCache.get(url)===promise)imageCache.delete(url);});return promise;}
 function cardArt(card){
  const rules=globalThis.CardfolioArt;
  const urls=[...new Set([card.imageLarge,card.imageSmall,...(rules?.missing(card)||[]),...(rules?.productArt(card)||[])].filter(u=>u&&/^(https:\/\/|data:image\/jpeg;base64,)/i.test(u)))];
@@ -29,7 +29,44 @@ function perPage(){return grid()**2;}
 function single(){return api.viewPages()===1;}
 function perSpread(){return perPage()*api.viewPages();}
 function pocketRect(i){const n=grid(),cw=882/n,ch=1182/n,gap=Math.min(18,54/n);return {a:9+i%n*cw+gap/2,y:9+Math.floor(i/n)*ch+gap/2,w:cw-gap,h:ch-gap};}
-function pageTexture(first){const c=document.createElement('canvas');c.width=900;c.height=1200;const x=c.getContext('2d'),t=texture(c),b=api.binder();x.fillStyle='#151b27';x.fillRect(0,0,900,1200);for(let i=0;i<perPage()&&first+i<b.slots.length;i++){const {a,y,w,h}=pocketRect(i),card=b.slots[first+i];x.fillStyle=card?.gradient||'#252d3b';x.fillRect(a,y,w,h);x.strokeStyle='#697184';x.lineWidth=2;x.strokeRect(a,y,w,h);x.fillStyle='#e6e8f2';x.font=`bold ${Math.min(42,w/11)}px sans-serif`;x.fillText(card?.name||'＋ Adicionar',a+8,y+Math.min(40,h*.16),w-16);x.font=`${Math.min(24,w/13)}px sans-serif`;x.fillText(String(first+i+1).padStart(3,'0'),a+w*.72,y+h-10,w*.25);if(card&&(card.imageSmall||card.imageLarge||globalThis.CardfolioArt?.missing(card).length||globalThis.CardfolioArt?.productArt(card).length||globalThis.CardfolioArt?.identity(card))){cardArt(card).then(im=>{x.drawImage(im,a+4,y+4,w-8,h-8);t.needsUpdate=true;}).catch(()=>{});}}return t;}
+// Browser display fallback, outside WebGL. No cross-origin pixel reads or export.
+const displayLayer=document.createElement('div');
+displayLayer.setAttribute('aria-hidden','true');
+displayLayer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden';
+host.append(displayLayer);
+const pageDisplay=new WeakMap();
+async function displayFallback(card){
+ const rules=globalThis.CardfolioArt;
+ const candidates=[...new Set([...(rules?.display(card)||[card.imageLarge,card.imageSmall]),...(await rules?.recover(card)||[])])].filter(v=>typeof v==='string'&&/^(https:\/\/|data:image\/jpeg;base64,)/i.test(v));
+ for(const url of candidates){
+  try{return await new Promise((resolve,reject)=>{const im=new Image();im.referrerPolicy='no-referrer';const timer=setTimeout(()=>done(false),5000);function done(ok){clearTimeout(timer);im.onload=im.onerror=null;if(ok)resolve(im);else reject(Error('Image unavailable'));}im.onload=()=>done(true);im.onerror=()=>done(false);im.src=url;});}catch{}
+ }
+ return null;
+}
+function quadMatrix(p,w,h){
+ const [a,b,c,d]=p,dx1=b.x-c.x,dx2=d.x-c.x,dx3=a.x-b.x+c.x-d.x,dy1=b.y-c.y,dy2=d.y-c.y,dy3=a.y-b.y+c.y-d.y,den=dx1*dy2-dx2*dy1;
+ if(!Number.isFinite(den)||Math.abs(den)<1e-5||(b.x-a.x)*(d.y-a.y)-(b.y-a.y)*(d.x-a.x)<=0)return '';
+ const g=(dx3*dy2-dx2*dy3)/den,k=(dx1*dy3-dx3*dy1)/den;
+ const m=[(b.x-a.x+g*b.x)/w,(b.y-a.y+g*b.y)/w,0,g/w,(d.x-a.x+k*d.x)/h,(d.y-a.y+k*d.y)/h,0,k/h,0,0,1,0,a.x,a.y,0,1];
+ return m.every(Number.isFinite)&&1+g>0&&1+k>0&&1+g+k>0?'matrix3d('+m.join(',')+')':'';
+}
+function updateDisplayLayer(){
+ const active=new Set(),width=host.clientWidth,height=host.clientHeight;
+ if(!busy&&width&&height){
+  for(const page of pages){if(!page.visible)continue;const records=pageDisplay.get(page.material.map)||[];
+   for(const record of records){
+    const {im,rect:{a,y,w,h},index}=record;if(gesture?.mode==='move'&&gesture.h?.index===index)continue;
+    const corners=[[a+4,y+4],[a+w-4,y+4],[a+w-4,y+h-4],[a+4,y+h-4]].map(([x,y])=>{const q=new T.Vector3(W*(x/900-.5),H*(.5-y/1200),.004);page.localToWorld(q);q.project(camera);return {x:(q.x+1)*width/2,y:(1-q.y)*height/2,z:q.z};});
+    if(corners.some(q=>q.z<-1||q.z>1))continue;
+    const transform=quadMatrix(corners,276,376);if(!transform)continue;
+    if(im.parentNode!==displayLayer){im.alt='';im.draggable=false;im.style.cssText='position:absolute;left:0;top:0;width:276px;height:376px;object-fit:fill;transform-origin:0 0;pointer-events:none';displayLayer.append(im);}
+    if(record.transform!==transform){im.style.transform=transform;record.transform=transform;}active.add(im);
+   }
+  }
+ }
+ for(const im of [...displayLayer.children])if(!active.has(im))im.remove();
+}
+function pageTexture(first){const c=document.createElement('canvas');c.width=900;c.height=1200;const x=c.getContext('2d'),t=texture(c),b=api.binder();const fallback=[];pageDisplay.set(t,fallback);x.fillStyle='#151b27';x.fillRect(0,0,900,1200);for(let i=0;i<perPage()&&first+i<b.slots.length;i++){const {a,y,w,h}=pocketRect(i),card=b.slots[first+i];x.fillStyle=card?.gradient||'#252d3b';x.fillRect(a,y,w,h);x.strokeStyle='#697184';x.lineWidth=2;x.strokeRect(a,y,w,h);x.fillStyle='#e6e8f2';x.font=`bold ${Math.min(42,w/11)}px sans-serif`;x.fillText(card?.name||'＋ Adicionar',a+8,y+Math.min(40,h*.16),w-16);x.font=`${Math.min(24,w/13)}px sans-serif`;x.fillText(String(first+i+1).padStart(3,'0'),a+w*.72,y+h-10,w*.25);if(card&&(card.imageSmall||card.imageLarge||globalThis.CardfolioArt?.missing(card).length||globalThis.CardfolioArt?.productArt(card).length||globalThis.CardfolioArt?.identity(card))){cardArt(card).then(im=>{x.drawImage(im,a+4,y+4,w-8,h-8);t.needsUpdate=true;}).catch(async()=>{const im=await displayFallback(card);if(im)fallback.push({im,rect:{a,y,w,h},index:first+i});});}}return t;}
 function sheet(side,first,depth=0,map=null){const m=new T.Mesh(new T.PlaneGeometry(W,H),mat(0xffffff,{map:map||pageTexture(first),side:T.FrontSide}));m.position.set(side*(W/2+.11),0,PAGE_Z+Math.sin(A)*W/2+depth);m.rotation.y=-side*A;m.userData={first,side};root.add(m);return m;}
 function clear(){for(const o of [...root.children]){o.traverse(m=>{m.geometry?.dispose();if(m.material){for(const a of Array.isArray(m.material)?m.material:[m.material]){a.map?.dispose();a.dispose();}}});root.remove(o);}}
 let renderedBinder=null, renderedSpread=-1, renderedCover=null;
@@ -57,4 +94,4 @@ function release(e){const g=gesture;if(!g||e.pointerId!==g.pointerId)return;gest
 canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);canvas.addEventListener('pointerleave',()=>api.hide());prev.onclick=()=>turn(-1);next.onclick=()=>turn(1);document.getElementById('resetView').onclick=resetOrientation;
 function fitFixedCamera(w,h){const tangent=Math.tan(34*Math.PI/360);return Math.max(4.6/(2*tangent*.88),7.0/(2*tangent*(w/h)*.90))+1.0;}
 function resizeScene(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.position.z=single()?Math.max(4.6/(2*Math.tan(34*Math.PI/360)*.90),3.6/(2*Math.tan(34*Math.PI/360)*(w/h)*.90))+1:fixedView.matches||stage.closest('.binder-focused')?fitFixedCamera(w,h):Math.max(9,12/camera.aspect);camera.updateProjectionMatrix();}
-new ResizeObserver(resizeScene).observe(host);fixedView.addEventListener("change",resizeScene);api.attach(refresh,turn);renderer.setAnimationLoop(()=>renderer.render(scene,camera));
+new ResizeObserver(resizeScene).observe(host);fixedView.addEventListener("change",resizeScene);api.attach(refresh,turn);renderer.setAnimationLoop(()=>{renderer.render(scene,camera);updateDisplayLayer();});

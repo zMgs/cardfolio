@@ -2,7 +2,7 @@
 const {reserve}=require('./catalog-budget');
 const cache=new Map(),pending=new Map();
 const languages=new Set(['en','pt','ja','es','fr','de','it','ko','ru','zhs','zht']);
-const pk={svi:'sv01',pal:'sv02',obf:'sv03',par:'sv04',tef:'sv05',twm:'sv06',scr:'sv07',ssp:'sv08',sv1:'sv01',sv2:'sv02',sv3:'sv03',sv4:'sv04',sv5:'sv05',sv6:'sv06',sv7:'sv07',sv8:'sv08'};
+const pk={blw:'bw1',epo:'bw2',nvi:'bw3',nxd:'bw4',dex:'bw5',drx:'bw6',bcr:'bw7',pls:'bw8',plf:'bw9',plb:'bw10',ltr:'bw11',flf:'xy2',ffi:'xy3',phf:'xy4',prc:'xy5',ros:'xy6',aor:'xy7',bkt:'xy8',bkp:'xy9',fco:'xy10',sts:'xy11',evo:'xy12',sum:'sm1',gri:'sm2',bus:'sm3',cin:'sm4',upr:'sm5',fli:'sm6',ces:'sm7',lot:'sm8',teu:'sm9',unb:'sm10',unm:'sm11',cec:'sm12',ssh:'swsh1',rcl:'swsh2',daa:'swsh3',viv:'swsh4',bst:'swsh5',cre:'swsh6',evs:'swsh7',fst:'swsh8',brs:'swsh9',asr:'swsh10',lor:'swsh11',sit:'swsh12',svi:'sv01',pal:'sv02',obf:'sv03',par:'sv04',tef:'sv05',twm:'sv06',scr:'sv07',ssp:'sv08',sv1:'sv01',sv2:'sv02',sv3:'sv03',sv4:'sv04',sv5:'sv05',sv6:'sv06',sv7:'sv07',sv8:'sv08'};
 const number=v=>String(v??'').toLowerCase().replace(/^0+(?=\d)/,'');
 function identity(q){
  const {game,set,num,lang,total=''}=q||{};
