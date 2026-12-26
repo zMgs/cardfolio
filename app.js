@@ -205,31 +205,99 @@ function normalizeScryfall(card){
 function catalogLanguage(code){return ({pt:'Português',en:'Inglês',ja:'Japonês',es:'Espanhol',fr:'Francês',de:'Alemão',it:'Italiano',ko:'Coreano',ru:'Russo',zhs:'Chinês simplificado',zht:'Chinês tradicional'})[code]||code||'Não informado';}
 function filteredResults(rows,set,num,lang){const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();const language=c=>c.normalized?.language||catalogLanguage(c.lang);const wanted=lang==='unknown'?'Não informado':catalogLanguage(lang);return rows.map((c,i)=>({c,i})).filter(({c})=>(!set||norm(c.set_name+' '+(c.set||c.normalized?.setCode||'')).includes(norm(set)))&&(!num||norm(c.collector_number).includes(norm(num)))&&(!lang||language(c)===wanted)).sort((a,b)=>{const rank=c=>language(c)==='Português'?0:language(c)==='Inglês'?1:2;return rank(a.c)-rank(b.c);});}
 let mypCatalogActive=false,mypCatalogPrevious=[];
-function resetMypCatalog(){mypCatalogActive=false;mypCatalogPrevious=[];const b=$('mypCatalogSearch');if(b){b.hidden=!['magic','pokemon','onepiece'].includes($('catalogGame').value);b.textContent='Buscar na MYP Cards (nome exato)';b.disabled=false;}$('mypCatalogNote')&&($('mypCatalogNote').textContent='');}
+function resetMypCatalog(){mypCatalogActive=false;mypCatalogPrevious=[];const b=$('mypCatalogSearch');if(b){b.hidden=!Object.hasOwn(mypGames(),$('catalogGame').value);b.textContent='Buscar na MYP Cards (nome exato)';b.disabled=false;}$('mypCatalogNote')&&($('mypCatalogNote').textContent='');}
 // Supplemental art never changes the MYP product identity, language, finish or price.
-function mypSupplementalArt(item,game,previous=[]){
- if(game!=='pokemon')return [];
- const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
- const set=norm(item.edition_code);
- const code=String(item.card_code||'').trim().toLowerCase();
- const m=code.match(/^pokemon_([a-z0-9-]+)_([a-z0-9-]+)(?:\/([0-9]+))?$/);
- if(!m||m[1]!==set)return [];
- const num=v=>String(v||'').split('/')[0].trim().toLowerCase().replace(/^0+(?=\d)/,'');
- const name=new Set([norm(item.name_en),norm(item.name_pt)].filter(Boolean));
- const editions=new Set([norm(item.edition_en),norm(item.edition_pt)].filter(Boolean));
- const urls=[];
- // These exact promotional printings are verified in PokemonTCG/pokemon-tcg-data.
- if(name.has('pikachu')&&((set==='mcd19'&&num(m[2])==='6'&&m[3]==='12')||(set==='mcd21'&&num(m[2])==='25'&&m[3]==='25')))urls.push('https://images.pokemontcg.io/'+set+'/'+num(m[2])+'_hires.png','https://images.pokemontcg.io/'+set+'/'+num(m[2])+'.png');
- // Reuse the existing TCGdex results only when name, edition and number agree.
- for(const entry of previous){
-  const c=entry.normalized;
-  if(c?.game!=='Pokémon'||!name.has(norm(c.name))||!editions.has(norm(c.setName))||num(c.collectorNumber)!==num(m[2]))continue;
-  for(const url of [c.imageLarge,c.imageSmall])if(typeof url==='string'&&url.length<=512&&/^https:\/\/assets\.tcgdex\.net\/[A-Za-z0-9_./-]+\.(?:webp|png|jpg)$/.test(url)&&!url.includes('..'))urls.push(url);
+function mypSupplementalArt(item,game,previous=[],language=''){
+ const urls=[],set=mypNorm(item.edition_code),names=new Set([mypNorm(item.name_en),mypNorm(item.name_pt)].filter(Boolean));
+ const m=String(item.card_code||'').trim().toLowerCase().match(/^pokemon_([a-z0-9-]+)_([a-z0-9-]+)\/([0-9]+)$/);
+ if(game==='pokemon'&&m&&m[1]===set&&names.has('pikachu')&&((set==='mcd19'&&mypNumberKey(m[2])==='6'&&m[3]==='12')||(set==='mcd21'&&mypNumberKey(m[2])==='25'&&m[3]==='25')))urls.push('https://images.pokemontcg.io/'+set+'/'+mypNumberKey(m[2])+'_hires.png','https://images.pokemontcg.io/'+set+'/'+mypNumberKey(m[2])+'.png');
+ if(game==='pokemon'&&language==='Japanese'){
+  const seed=corpusSeed(item);
+  if(seed)urls.push(corpusImage(seed,480),corpusImage(seed,960));
  }
- return [...new Set(urls)];
+ const mapped=mypGames()[game];if(!mapped)return urls;
+ const editions=new Set([mypNorm(item.edition_en),mypNorm(item.edition_pt)].filter(Boolean));
+ const matches=[];
+ for(const entry of previous){
+  const c=entry.normalized||((game==='magic'&&entry.set&&entry.collector_number)?{game:mapped[1],name:entry.name,setName:entry.set_name,setCode:entry.set,collectorNumber:entry.collector_number,imageLarge:entry.image_uris?.large||entry.card_faces?.[0]?.image_uris?.large,imageSmall:entry.image_uris?.small||entry.card_faces?.[0]?.image_uris?.small}:null);
+  if(c?.game!==mapped[1]||!names.has(mypNorm(c.name))||!((set&&set===mypNorm(c.setCode))||editions.has(mypNorm(c.setName)))||!mypSameNumber(item.card_code,c.collectorNumber,set,game))continue;
+  const images=[...new Set([c.imageLarge,c.imageSmall].map(safeSupplementalArt).filter(Boolean))];
+  if(images.length)matches.push(images);
+ }
+ // Multiple different art identities for the same number may be alternate arts: never guess.
+ if(matches.length&&matches.every(a=>a[0]===matches[0][0]))urls.push(...matches[0]);
+ const id=Number(item.tcg_productId);
+ if(Number.isSafeInteger(id)&&id>0&&id<=9999999999){
+  urls.push('https://product-images.tcgplayer.com/fit-in/437x437/'+id+'.jpg','https://tcgplayer-cdn.tcgplayer.com/product/'+id+'_in_1000x1000.jpg');
+ }
+ return [...new Set(urls.filter(Boolean))];
+}
+function mypGames(){return {"magic":["magic","Magic: The Gathering"],"pokemon":["pokemon","Pokémon"],"onepiece":["onepiece","One Piece"],"yugioh":["yugioh","Yu-Gi-Oh!"],"digimon":["digimon","Digimon"],"lorcana":["lorcana","Disney Lorcana"],"flesh-and-blood":["fab","Flesh and Blood"],"star-wars-unlimited":["swunlimited","Star Wars: Unlimited"],"riftbound":["riftbound","Riftbound"],"gundam":["gundam","Gundam Card Game"],"union-arena":["unionarena","Union Arena"],"cardfight-vanguard":["vanguard","Cardfight!! Vanguard"],"dragon-ball-super-masters":["dbsmasters","Dragon Ball Super Masters"],"dragon-ball-super-fusion-world":["dbsfusion","Dragon Ball Super Fusion World"],"weiss":["weissschwarz","Weiss Schwarz"]};}
+function mypNorm(v){return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
+function mypNumberKey(v){return mypNorm(v).replace(/\d+/g,n=>n.replace(/^0+(?=\d)/,''));}
+function mypLocalNumber(v,set,game){
+ let n=mypNorm(v).replace(/\s+/g,'');const mapped=mypGames()[game];
+ const prefixes=[game,mapped?.[0],game==='onepiece'?'one':''].filter(Boolean);
+ for(const prefix of prefixes){const head=prefix+'_'+set+'_';if(set&&n.startsWith(head)){n=n.slice(head.length);break;}}
+ return n.replace(/_/g,'-');
+}
+function mypSameNumber(a,b,set,game){
+ const x=mypLocalNumber(a,set,game).split('/'),y=mypLocalNumber(b,set,game).split('/');
+ if(!x[0]||!y[0]||x.length>2||y.length>2||mypNumberKey(x[0])!==mypNumberKey(y[0]))return false;
+ if(x.length===2&&y.length===2)return mypNumberKey(x[1])===mypNumberKey(y[1]);
+ const suffix=x[1]||y[1];return !suffix||/^\d+$/.test(suffix)||suffix===set;
+}
+function safeSupplementalArt(v){
+ if(typeof v!=='string'||v.length>512||/[\s\\]/.test(v)||v.includes('..'))return '';
+ try{
+  const u=new URL(v);
+  if(u.protocol!=='https:'||u.port||u.username||u.password||u.hash)return '';
+  if(u.hostname==='img.cardcorpus.com')return !u.search&&u.href===v&&/^\/s1\/(?:240|480|960)\/[a-f0-9]{32}\.avif$/.test(u.pathname)?v:'';
+  const hosts=['cards.scryfall.io','assets.tcgdex.net','images.ygoprodeck.com','images.apitcg.com','tcgplayer-cdn.tcgplayer.com','product-images.tcgplayer.com','optcgapi.com','www.optcgapi.com','world.digimoncard.com','images.digimoncard.io','cdn.lorcana-api.com','api.lorcana-api.com','lorcana-api.com','en.onepiece-cardgame.com','www.onepiece-cardgame.com','onepiece-cardgame.com'];
+  if(!hosts.includes(u.hostname)||!/^\/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|webp)$/i.test(u.pathname))return '';
+  if(u.search&&!(u.hostname==='cards.scryfall.io'&&/^\?\d+$/.test(u.search)))return '';
+  u.search='';return u.href;
+ }catch{return '';}
+}
+function corpusImage(id,width){return typeof id==='string'&&/^[a-f0-9]{32}$/.test(id)&&[480,960].includes(width)?'https://img.cardcorpus.com/s1/'+width+'/'+id+'.avif':'';}
+function corpusSeed(item){
+ // Verified against CardCorpus Japanese set files, 2026-12-26. Product, edition, number and name must all agree.
+ const seed={
+  '474196':['m-p','pokemon_m-p_133/m-p','518632daf7bfefa7087e47cf4594aa00'],
+  '341743':['sv-p','pokemon_sv-p_291/sv-p','71af12283f3a38e892c70177cef947c7'],
+  '449428':['sv-p','pokemon_sv-p_120/sv-p','1c75cc1b3c2edbcba06c8186a26885d1'],
+  '325629':['s-p','pokemon_s-p_272','d2df2a0b879d3ba74c4996dcffd55de6'],
+  '325630':['s-p','pokemon_s-p_124','77d58a4c0bb249cfca47db322acdf028'],
+  '327145':['bw3b','pokemon_bw3b_023/052','d52c083ffe65a381e12d0631721c5f73'],
+  '328967':['s8a','pokemon_s8a_001/028','118b34f372f581e49cb71855d98a624b']
+ }[String(item.internal_code)];
+ return seed&&seed[0]===mypNorm(item.edition_code)&&seed[1]===mypNorm(item.card_code)&&[item.name_en,item.name_pt].some(v=>mypNorm(v)==='pikachu')?seed[2]:'';
+}
+function corpusMatch(item,sets,cards){
+ const set=mypNorm(item.edition_code);
+ if(!set||!Array.isArray(sets)||!Array.isArray(cards))return '';
+ const names=new Set([mypNorm(item.name_en),mypNorm(item.name_pt)].filter(Boolean));
+ const aliases=new Set([set]);
+ // MYP's BW3B is Hail Blizzard; CardCorpus labels both BW3 releases BW3.
+ const hail=set==='bw3b'&&[item.edition_en,item.edition_pt].some(v=>mypNorm(v)==='hail blizzard');
+ if(hail)aliases.add('bw3');
+ const editions=sets.filter(x=>mypNorm(x.language)==='ja'&&[x.code,x.printedCode].some(v=>aliases.has(mypNorm(v)))&&(!hail||mypNorm(x.englishName)==='hail blizzard'));
+ if(editions.length!==1)return '';
+ const setId=editions[0].id;
+ const matches=cards.filter(c=>(typeof c.set==='string'?c.set:c.set?.id)===setId&&mypNorm(c.language)==='ja'&&[c.englishName,c.name].some(v=>names.has(mypNorm(v)))&&mypSameNumber(item.card_code,c.number?.printed||c.number?.short,set,'pokemon'));
+ if(matches.length!==1)return '';
+ return corpusImage(matches[0].picture?.front?.image,480)?matches[0].picture.front.image:'';
+}
+let corpusCache=null;
+async function loadCorpusArt(){
+ if(corpusCache)return corpusCache;
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),9000);
+ const get=async path=>{const r=await fetch('https://pokemon.cardcorpus.com/v1/'+path,{signal:ctrl.signal,credentials:'omit'});if(!r.ok)throw Error('CardCorpus HTTP '+r.status);return r.json();};
+ corpusCache=Promise.all([get('sets/japanese.json'),get('cards/japanese.json')]).then(([a,b])=>{if(!Array.isArray(a.sets)||!Array.isArray(b.cards))throw Error('CardCorpus format');return [a.sets,b.cards];}).catch(e=>{corpusCache=null;throw e;}).finally(()=>clearTimeout(timer));
+ return corpusCache;
 }
 function mypCatalogRows(cards,game,checkedAt,previous=[]){
- const names={magic:'Magic: The Gathering',pokemon:'Pokémon',onepiece:'One Piece'}, langs={Portuguese:'Português',English:'Inglês',Japanese:'Japonês',Spanish:'Espanhol',French:'Francês',German:'Alemão',Italian:'Italiano'};
+ const names=Object.fromEntries(Object.entries(mypGames()).map(([k,v])=>[k,v[1]])), langs={Portuguese:'Português',English:'Inglês',Japanese:'Japonês',Spanish:'Espanhol',French:'Francês',German:'Alemão',Italian:'Italiano'};
  const seen=new Set(),rows=[];
  for(const item of cards){
   if(!item||!Number.isSafeInteger(Number(item.internal_code))||Number(item.internal_code)<=0||!item.edition_code||!item.card_code)continue;
@@ -239,11 +307,11 @@ function mypCatalogRows(cards,game,checkedAt,previous=[]){
    if(typeof name!=='string'||!name.trim())continue;
    const id=JSON.stringify([Number(item.internal_code),p.language,p.printing]);if(seen.has(id))continue;seen.add(id);
    const preferred=p.language==='Portuguese'?item.img_pt:p.language==='English'?item.img_en:'';
-   const imageCandidates=[...new Set([preferred,item.img_en,item.img_pt,...mypSupplementalArt(item,game,previous)].filter(Boolean))];
+   const imageCandidates=[...new Set([preferred,item.img_en,item.img_pt,...mypSupplementalArt(item,game,previous,p.language)].filter(Boolean))];
    const image=imageCandidates[0]||'';
    const imageFallback=!!image&&!preferred;
    const card=cleanCard({name,game:names[game],setName:(p.language==='Portuguese'?item.edition_pt:item.edition_en)||item.edition_en||item.edition_pt||item.edition_code,setCode:item.edition_code,collectorNumber:item.card_code,language:langs[p.language],foil:p.printing==='Foil',condition:'Não informada',imageSmall:image,imageLarge:image,myp:{id:item.internal_code,min:mypNumber(p.min_price),avg:null,checkedAt},recordedAt:new Date().toISOString()});
-   rows.push({name:card.name,set_name:card.setName,collector_number:card.collectorNumber,rarity:card.rarity,image_uris:{small:image||''},normalized:card,mypCatalog:true,printing:p.printing,imageFallback,imageCandidates,preferredArt:preferred||''});
+   rows.push({name:card.name,set_name:card.setName,collector_number:card.collectorNumber,rarity:card.rarity,image_uris:{small:image||''},normalized:card,mypCatalog:true,printing:p.printing,imageFallback,imageCandidates,preferredArt:preferred||'',artIdentity:{internal_code:item.internal_code,card_code:item.card_code,edition_code:item.edition_code,edition_en:item.edition_en,edition_pt:item.edition_pt,name_en:item.name_en,name_pt:item.name_pt}});
   }
  }
  return rows;
@@ -256,7 +324,10 @@ function nextMypResultArt(row,url){
  const i=row.imageCandidates.indexOf(url);
  return i>=0?row.imageCandidates[i+1]||'':'';
 }
-function supplementalArtSource(url){return /^https:\/\/images\.pokemontcg\.io\//.test(url||'')?'Pokémon TCG API':/^https:\/\/assets\.tcgdex\.net\//.test(url||'')?'TCGdex':'';}
+function supplementalArtSource(url){
+ const sources={'images.pokemontcg.io':'Pokémon TCG API','assets.tcgdex.net':'TCGdex','img.cardcorpus.com':'CardCorpus','cards.scryfall.io':'Scryfall','product-images.tcgplayer.com':'TCGplayer','tcgplayer-cdn.tcgplayer.com':'TCGplayer','images.apitcg.com':'APITCG','images.ygoprodeck.com':'YGOPRODeck','world.digimoncard.com':'Digimon Card Game','images.digimoncard.io':'DigimonCard.io','optcgapi.com':'OPTCG API','www.optcgapi.com':'OPTCG API','en.onepiece-cardgame.com':'One Piece Card Game','www.onepiece-cardgame.com':'One Piece Card Game','onepiece-cardgame.com':'One Piece Card Game','cdn.lorcana-api.com':'Lorcana API','api.lorcana-api.com':'Lorcana API','lorcana-api.com':'Lorcana API'};
+ try{return sources[new URL(url).hostname]||'';}catch{return '';}
+}
 function mypArtLabel(row){const source=supplementalArtSource(row.image_uris.small);return source?' · Arte de referência: '+source+' (idioma/acabamento podem variar)':row.imageFallback?' · Arte ilustrativa em outro idioma':row.image_uris.small?'':' · Arte indisponível';}
 function probeMypArt(url){
  return new Promise(resolve=>{
@@ -274,7 +345,9 @@ async function resolveMypResultArt(row,load=probeMypArt){
 function handleMypResultImageError(e){
  const img=e.target;if(img.tagName!=='IMG')return;
  const node=img.closest('[data-result]');const row=node&&searchResults[Number(node.dataset.result)];
- if(!row?.mypCatalog||!node.isConnected||img.getAttribute('src')!==row.image_uris.small)return;
+ if(!row||!node.isConnected)return;
+ if(!row.mypCatalog){const current=regularResultArt(row);if(img.getAttribute('src')!==current)return;row.catalogFailed=[...(row.catalogFailed||[]),current];const next=regularResultArt(row);if(next)img.src=next;else img.parentElement.innerHTML=svg('layers');return;}
+ if(img.getAttribute('src')!==row.image_uris.small)return;
  const url=nextMypResultArt(row,row.image_uris.small);setMypResultArt(row,url);
  const label=node.querySelector('.myp-art-status');if(label)label.textContent=mypArtLabel(row);
  if(url)img.src=url;else img.parentElement.innerHTML=svg('layers');
@@ -296,7 +369,7 @@ async function selectMypResult(node,result){
 async function searchMypCatalog(){
  const game=$('catalogGame').value,query=$('searchInput').value.trim(),button=$('mypCatalogSearch'),note=$('mypCatalogNote');
  if(mypCatalogActive){searchAbort?.abort();searchResults=mypCatalogPrevious;resetMypCatalog();renderSearchResults();if(!searchResults.length)searchDebounced(query);return;}
- if(!['magic','pokemon','onepiece'].includes(game)||query.length<3||query.length>120){note.textContent='Informe o nome exato da carta (3 a 120 caracteres).';return;}
+ if(!Object.hasOwn(mypGames(),game)||query.length<3||query.length>120){note.textContent='Informe o nome exato da carta (3 a 120 caracteres).';return;}
  clearTimeout(searchTimer);searchAbort?.abort();const controller=new AbortController();searchAbort=controller;
  mypCatalogPrevious=searchResults.slice();button.disabled=true;note.textContent='Consultando a MYP Cards…';
  try{
@@ -306,15 +379,44 @@ async function searchMypCatalog(){
   const rows=mypCatalogRows(d.cards,game,d.checkedAt,mypCatalogPrevious);
   if(!rows.length){note.textContent='Nenhuma variante Normal/Foil com idioma identificado. O catálogo anterior continua disponível.';return;}
   mypCatalogActive=true;searchResults=rows;button.textContent='Voltar ao catálogo anterior';note.textContent='Dados: MYP Cards · Menor preço NM por idioma e acabamento. A imagem disponível será salva com a carta.';renderSearchResults();
+  if(game==='pokemon'&&rows.some(row=>row.normalized.language==='Japonês'&&!row.preferredArt&&!corpusSeed(row.artIdentity))){
+   try{
+    const [sets,cards]=await loadCorpusArt();
+    if(controller.signal.aborted||!$('addDialog').open||searchResults!==rows||$('catalogGame').value!==game||$('searchInput').value.trim()!==query)return;
+    let changed=false;const resolved=new Map();
+    for(const row of rows){
+     if(row.normalized.language!=='Japonês'||row.preferredArt||corpusSeed(row.artIdentity))continue;
+     const key=row.normalized.myp.id;
+     if(!resolved.has(key))resolved.set(key,corpusMatch(row.artIdentity,sets,cards));
+     const id=resolved.get(key);if(!id)continue;
+     const candidates=[corpusImage(id,480),corpusImage(id,960)].filter(Boolean);
+     row.imageCandidates=[...new Set([...candidates,...row.imageCandidates])];
+     if(!row.image_uris.small){setMypResultArt(row,candidates[0]);changed=true;}
+    }
+    if(changed)renderSearchResults();
+   }catch{/* Optional free source must never break the main MYP search. */}
+  }
  }catch(e){if(!controller.signal.aborted)note.textContent='MYP Cards indisponível. O catálogo anterior continua disponível.';}
  finally{if(searchAbort===controller)button.disabled=false;}
+}
+function regularResultArt(row){
+ const c=row.normalized,images=row.image_uris||row.card_faces?.[0]?.image_uris||{};
+ const candidates=[images.small,images.normal,c?.imageSmall,c?.imageLarge,images.large].map(v=>safeUrl(v)).filter(Boolean);
+ const alternatives=candidates.filter(v=>v.startsWith('https://assets.tcgdex.net/')&&v.endsWith('.webp')).map(v=>v.replace(/\.webp$/,'.png'));
+ return [...new Set([...candidates,...alternatives])].find(v=>!(row.catalogFailed||[]).includes(v))||'';
+}
+function regularResultCard(row){
+ const c=row.normalized||normalizeScryfall(row);
+ if(!row.catalogFailed?.length)return c;
+ const art=regularResultArt(row);
+ return {...c,imageSmall:art,imageLarge:art&&c.imageLarge&&!row.catalogFailed.includes(c.imageLarge)?c.imageLarge:art};
 }
 function renderSearchResults(){
   const visible=filteredResults(searchResults,$('filterSet').value,$('filterNumber').value,$('filterLanguage').value);
   if(!visible.length){$('searchResults').innerHTML=emptySearch('Nenhuma impressão encontrada','Tente pesquisar outro nome ou cadastrar a carta manualmente.');return;}
   $('searchResults').innerHTML=visible.map(({c,i})=>{
-    const images=c.image_uris||c.card_faces?.[0]?.image_uris||{};
-    return `<button class="result-item" data-result="${i}"><span class="result-img">${safeUrl(images.small)?`<img src="${esc(safeUrl(images.small))}" alt="" loading="lazy">`:svg('layers')}</span><span class="result-info"><strong>${esc(c.name)}</strong><small>${esc(c.set_name||'Sem coleção')} · #${esc(c.collector_number||'—')} · ${esc((c.rarity||'').toUpperCase())} · ${esc(c.normalized?.language||catalogLanguage(c.lang))}${c.mypCatalog?' · '+esc(c.printing)+' · MYP Cards'+'<span class="myp-art-status">'+esc(mypArtLabel(c))+'</span>':''}</small></span><span class="result-price">${esc(price(c.mypCatalog?brl(c.normalized):brl({priceUsd:c.prices?.usd})))}</span></button>`;
+    const images=c.image_uris||c.card_faces?.[0]?.image_uris||{};const preview=c.mypCatalog?safeUrl(images.small):regularResultArt(c);
+    return `<button class="result-item" data-result="${i}"><span class="result-img">${preview?`<img src="${esc(preview)}" alt="" loading="lazy">`:svg('layers')}</span><span class="result-info"><strong>${esc(c.name)}</strong><small>${esc(c.set_name||'Sem coleção')} · #${esc(c.collector_number||'—')} · ${esc((c.rarity||'').toUpperCase())} · ${esc(c.normalized?.language||catalogLanguage(c.lang))}${c.mypCatalog?' · '+esc(c.printing)+' · MYP Cards'+'<span class="myp-art-status">'+esc(mypArtLabel(c))+'</span>':''}</small></span><span class="result-price">${esc(price(c.mypCatalog?brl(c.normalized):brl({priceUsd:c.prices?.usd})))}</span></button>`;
   }).join('');
 }
 function searchDebounced(query){
@@ -376,7 +478,8 @@ function movePreview(x,y){const node=$('hoverPreview');const w=240,h=385;node.st
 function hidePreview(){$('hoverPreview').classList.remove('visible');$('hoverPreview').setAttribute('aria-hidden','true');}
 function renderDetails(){
   const card=activeBinder().slots[activeDetailSlot];if(!card){closeModal('detailsDialog');return;}
-  const artCredit=[card.imageSmall,card.imageLarge].some(v=>supplementalArtSource(v)==='Pokémon TCG API')?' · Arte: <a href="https://pokemontcg.io" target="_blank" rel="noopener noreferrer">Pokémon TCG API</a>':[card.imageSmall,card.imageLarge].some(v=>supplementalArtSource(v)==='TCGdex')?' · Arte: <a href="https://tcgdex.net" target="_blank" rel="noopener noreferrer">TCGdex</a>':'';
+  const artSource=[card.imageSmall,card.imageLarge].map(supplementalArtSource).find(Boolean);
+  const artCredit=artSource?' · Arte de referência: '+esc(artSource)+(artSource==='CardCorpus'?' (<a href="https://www.cardcorpus.com" target="_blank" rel="noopener noreferrer">CardCorpus</a>)':'') : '';
   const source=!card.demo&&(card.myp||[card.imageSmall,card.imageLarge].some(v=>/^https:\/\/img\.mypcards\.com\/img\//.test(v||'')))?mypCredit+artCredit:card.demo?'Exemplo ilustrativo. Não corresponde a uma impressão cadastrada.':card.scryfallUrl?`Dados da carta: <a href="${esc(card.scryfallUrl)}" target="_blank" rel="noopener noreferrer">Scryfall ${svg('external-link')}</a>`:'Cadastro criado manualmente.';
   const img=(detailBack?safeUrl(card.imageBack):(safeUrl(card.imageLarge)||safeUrl(card.imageSmall)));
   const fields=[['TCG',card.game],['Coleção',card.setName],['Número',card.collectorNumber],['Raridade',card.rarity],['Estado de Conservação',card.condition],['Idioma',card.language],['Acabamento',card.foil?'Foil':'Normal'],['Espaço no fichário',String(activeDetailSlot+1).padStart(3,'0')]];
@@ -533,7 +636,7 @@ function setupEvents(){
   $('catalogGame').addEventListener('change',()=>searchDebounced($('searchInput').value));
   $('searchInput').addEventListener('input',e=>searchDebounced(e.target.value));
   $('searchResults').addEventListener('error',handleMypResultImageError,true);
-  $('searchResults').addEventListener('click',e=>{const node=e.target.closest('[data-result]');const result=node&&searchResults[Number(node.dataset.result)];if(!result)return;if(result.mypCatalog){void selectMypResult(node,result);return;}addCard(result.normalized||normalizeScryfall(result));});
+  $('searchResults').addEventListener('click',e=>{const node=e.target.closest('[data-result]');const result=node&&searchResults[Number(node.dataset.result)];if(!result)return;if(result.mypCatalog){void selectMypResult(node,result);return;}addCard(regularResultCard(result));});
   for(const mode of ['manual','edit']){$(mode+'ArtFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;const form=$(mode+'Form'),submit=form.querySelector('button[type=submit]');if(submit)submit.disabled=true;try{setArtDraft(mode,await compressCardArt(file));form.elements.namedItem('imageLarge').value='';}catch(err){toast(err.message||'Imagem inválida.','error');}finally{if(submit)submit.disabled=false;}});}
  $('restoreArt').addEventListener('click',()=>{const c=activeBinder().slots[activeDetailSlot];if(!c?.originalArt){toast('Não há imagem original registrada.','error');return;}if(privateArt(c.originalArt.large,'cards')||privateArt(c.originalArt.small,'cards')){toast('Imagem original indisponível. Sincronize ou recupere o arquivo original antes de restaurar.','error');return;}setArtDraft('edit',c.originalArt.large||c.originalArt.small);artDraft.edit='restore';$('editForm').elements.namedItem('imageLarge').value='';});
  $('manualForm').addEventListener('submit',e=>{
