@@ -14,6 +14,8 @@ def isolated(self,*args,**kw):
     return original(self,*args,**kw)
 BrowserType.launch=isolated
 sys.argv=sys.argv[1:]
+from pathlib import Path
+sys.path.insert(0,str(Path(sys.argv[0]).parent))
 runpy.run_path(sys.argv[0],run_name='__main__')
 """
 for test in tests:
