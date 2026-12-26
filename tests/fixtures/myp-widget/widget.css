@@ -1,0 +1,6 @@
+html,body{margin:0;padding:0;min-width:0;background:#171b29;color:#ddd;font:14px system-ui,sans-serif}
+#widget{display:grid;justify-items:center;align-items:start;width:100%;min-width:0;box-sizing:border-box}
+#widget>*{min-width:0;max-width:100%;box-sizing:border-box}
+#widget iframe{display:block;max-width:100%;margin-inline:auto;border:0}
+#status{margin:0;padding:4px 0;text-align:center;overflow-wrap:anywhere}
+#status:empty{display:none}

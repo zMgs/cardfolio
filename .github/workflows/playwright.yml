@@ -1,0 +1,32 @@
+name: Playwright regression (offline fixtures)
+on:
+  push:
+    branches: [feat/v10.3.1-myp-catalog]
+    paths:
+      - '.github/workflows/playwright.yml'
+      - 'tests/**'
+      - 'scripts/playwright-check.py'
+      - '*.js'
+      - '*.html'
+      - '*.css'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned Playwright and Chromium
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cardfolio-pw"
+          source "$RUNNER_TEMP/cardfolio-pw/bin/activate"
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Run all browser suites without service credentials
+        run: |
+          source "$RUNNER_TEMP/cardfolio-pw/bin/activate"
+          python scripts/playwright-check.py
