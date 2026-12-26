@@ -20,7 +20,7 @@ const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
  assert(directive(policy,'img-src').some(token=>token===onepiece));
  assert.deepEqual(directive(policy,'script-src'),["'self'"]);
  assert.deepEqual(directive(policy,'default-src'),["'none'"]);
- assert.match(html,/sharing-view\.js\?v=10\.3\.3/);
+ assert.match(html,/sharing-view\.js\?v=10\.3\.3\.1/);
  const sql=read('supabase/053_multitcg_public_images.sql');
  assert.match(sql,/BEGIN;/);assert.match(sql,/COMMIT;/);assert.match(sql,/REVOKE ALL ON FUNCTION public\.cardfolio_share_image_v10\(text\) FROM PUBLIC,anon,authenticated,service_role/);
  assert.match(sql,/cardfolio_share_card_v10/);assert.match(sql,/cardfolio_share_summary_v10/);assert.match(sql,/Private image leaked/);assert.doesNotMatch(sql,/\b(?:UPDATE|INSERT INTO|DELETE FROM|GRANT SELECT|ALTER TABLE)\b/i);
