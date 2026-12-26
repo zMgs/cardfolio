@@ -1,17 +1,7 @@
 const {permit}=require('../server/catalog-budget');
 const cache=new Map(), calls=[];let pending=0;
 const games=new Set(['magic','pokemon','onepiece']);
-// Only direct raster images from the official image CDN; no arbitrary hosts or proxy requests.
-function image(v){
- if(typeof v!=='string'||v.length>1024||/[\\\s<>"']/.test(v))return null;
- try{
-  const u=new URL(v);
-  if(u.protocol!=='https:'||u.hostname!=='img.mypcards.com'||u.port||u.username||u.password||u.hash||u.search||u.href!==v||u.pathname.includes('..'))return null;
-  const path=u.pathname.replace(/^\/cdn-cgi\/image\/[A-Za-z0-9_,=.\-]+\//,'/');
-  if(!/^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp|avif)$/i.test(path))return null;
-  return u.href;
- }catch{return null;}
-}
+const {image}=require('../server/myp-image');
 function imageStatus(cards){
  const out={provided:0,accepted:0,missing:0,rejected:0,reasons:{}};
  for(const c of cards)for(const v of [c.img_pt,c.img_en]){
