@@ -30,7 +30,15 @@ with sync_playwright() as p:
   page.evaluate('chooseSlot(0)')
   page.wait_for_function("document.querySelector('.details-art img')?.naturalWidth>0")
   assert page.locator('.details-art img').get_attribute('src')=='https://assets.tcgdex.net/en/sv/sv05/164/high.webp'
+  page.wait_for_function("document.getElementById('detailArtStatus').textContent.includes('Alternativa carregada')")
   assert page.evaluate('activeBinder().slots[0].imageLarge')=='https://img.mypcards.com/img/2/2098/pokemon_tef_164_162/pokemon_tef_164_162_en.jpg'
+  page.keyboard.press('Escape')
+  page.evaluate("activeBinder().slots[0]=cleanCard({name:'Sem arte',game:'Pokémon'});chooseSlot(0)")
+  assert 'Nenhuma imagem' in page.locator('#detailArtStatus').inner_text()
+  page.keyboard.press('Escape')
+  page.route('https://example.com/unavailable.jpg',lambda r:r.fulfill(status=502,body='unavailable'))
+  page.evaluate("activeBinder().slots[0]=cleanCard({name:'Arte indisponível',game:'Pokémon',imageLarge:'https://example.com/unavailable.jpg'});chooseSlot(0)")
+  page.wait_for_function("document.getElementById('detailArtStatus').textContent.includes('Falha de carregamento')")
   page.keyboard.press('Escape')
   assert not errors,errors
   print(f'OK {width}px: search, grid 1–4, one/two pages, focus, add/remove, card preservation and occupied-page rejection');page.close()

@@ -13,8 +13,8 @@ assert.equal(rows.length,3);assert.equal(rows[2].printing,'Altered Art');assert.
  assert.equal(row.normalized.imageLarge,pt);const tried=[];
  const actual=await ctx.resolveMypResultArt(row,async url=>{tried.push(url);return url===en;});
  assert.deepEqual(tried,[pt,en]);assert.equal(actual,en);
- ctx.setMypResultArt(row,actual);assert.equal(row.normalized.imageLarge,en);assert.equal(row.normalized.imageSmall,en);assert.equal(row.normalized.language,'Português');assert.equal(row.normalized.myp.min,680);assert.equal(row.imageFallback,true);
- assert.equal(await ctx.resolveMypResultArt(row,async()=>false),'');ctx.setMypResultArt(row,'');assert.equal(row.normalized.imageLarge,'');assert.equal(row.imageFallback,false);
+ ctx.setMypResultArt(row,actual);assert.equal(row.normalized.imageLarge,en);assert.equal(row.normalized.imageSmall,en);assert.equal(row.normalized.language,'Português');assert.equal(row.normalized.myp.min,680);assert.equal(row.imageFallback,true);assert.equal(ctx.mypArtState(row),'pending');row.artLoadState='loaded';assert.equal(ctx.mypArtState(row),'loaded');assert.match(ctx.mypArtLabel(row),/carregada/);
+ assert.equal(await ctx.resolveMypResultArt(row,async()=>false),'');ctx.setMypResultArt(row,'');assert.equal(row.normalized.imageLarge,'');assert.equal(row.imageFallback,false);assert.equal(ctx.mypArtState(row),'failed');assert.match(ctx.mypArtLabel(row),/Falha/);assert.equal(ctx.mypArtState(rows[2]),'warning');assert.equal(ctx.mypArtState({image_uris:{small:''}}),'missing');assert.equal(ctx.mypArtSummary([row,rows[2]]).failed,1);
  const promo={internal_code:139755,card_code:'pokemon_mcd21_025/25',edition_code:'MCD21 ',edition_en:"McDonald's Collection 2021",name_en:'Pikachu',prices:[{language:'Portuguese',printing:'Foil',min_price:'270.00'}]};
  const pr=ctx.mypCatalogRows([promo],'pokemon','2026-12-26')[0];
  assert.equal(pr.image_uris.small,'https://images.pokemontcg.io/mcd21/25_hires.png');assert.equal(pr.normalized.myp.min,270);assert.equal(pr.normalized.foil,true);assert.match(ctx.mypArtLabel(pr),/Pokémon TCG API/);

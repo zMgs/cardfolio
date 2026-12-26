@@ -40,8 +40,11 @@ const ICONS = {
   'refresh-cw': '<path d="M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6M4 13a8 8 0 0 0 14 5l3-3m0 6v-6h-6"/>',
 };
 function svg(name) { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.sparkles}</svg>`; }
+// Local rendering diagnostics. Never expose image URLs, signed tokens or account identifiers.
+function detailArtStatus(img,message){if(img?.isConnected&&img.closest?.('#detailsContent .details-art')){const status=$('detailArtStatus');if(status)status.textContent=message;}}
+document.addEventListener('load',e=>{const img=e.target;if(img?.tagName==='IMG'&&img.naturalWidth>0)detailArtStatus(img,img.dataset.artRecovered==='1'?'Alternativa carregada. Confira idioma e acabamento visual.':'Imagem carregada.');},true);
 // CSP-compatible image fallback; only handle images inside a card rendering.
-document.addEventListener('error',e=>{const img=e.target;if(img?.tagName==='IMG'&&img.nextElementSibling?.classList.contains('card-fallback')){let next=[];try{next=JSON.parse(img.dataset.artNext||'[]');}catch{}if(Array.isArray(next)&&next.length){const url=safeUrl(next.shift());img.dataset.artNext=JSON.stringify(next);if(url){img.src=url;return;}}img.style.display='none';img.nextElementSibling.classList.remove('is-hidden');}},true);
+document.addEventListener('error',e=>{const img=e.target;if(img?.tagName==='IMG'&&img.nextElementSibling?.classList.contains('card-fallback')){let next=[];try{next=JSON.parse(img.dataset.artNext||'[]');}catch{}if(Array.isArray(next)&&next.length){const url=safeUrl(next.shift());img.dataset.artNext=JSON.stringify(next);if(url){img.dataset.artRecovered='1';detailArtStatus(img,'Tentando outra fonte compatível…');img.src=url;return;}}img.style.display='none';img.nextElementSibling.classList.remove('is-hidden');detailArtStatus(img,'Falha de carregamento. Nenhuma alternativa respondeu; tente reabrir a ficha mais tarde.');}},true);
 function iconize(scope=document) { scope.querySelectorAll('[data-icon]').forEach(node=>{ node.innerHTML=svg(node.dataset.icon); }); }
 function esc(value='') { return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
 function safeUrl(value='') { const s=String(value || '').trim(); return /^https:\/\/[^\s<>"']+$/i.test(s) || (s.length<=180000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(s)) ? s : ''; }
@@ -143,6 +146,14 @@ function coverImage(v){return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v
 function styleVars(color,b={}){const c=COLORS[color]||COLORS.violet;return `--cover:${hex(b.customColor)||c.cover};--cover-dark:${b.customColor?'color-mix(in srgb, '+hex(b.customColor)+' 55%, black)':c.dark};--cover-image:${coverImage(b.coverImage)?'url('+b.coverImage+')':'none'}`;}
 function countCards(binder){return binder.slots.filter(Boolean).length;}
 function displayArt(card,small=false){return [...new Set((globalThis.CardfolioArt?.display(card,small)||[small?card?.imageSmall:card?.imageLarge,small?card?.imageLarge:card?.imageSmall]).map(safeUrl).filter(Boolean))];}
+function initialDetailArtStatus(card,urls,back){
+ if(urls.length)return 'Carregando imagem…';
+ const stored=back?[card.imageBack]:[card.imageLarge,card.imageSmall];
+ if(stored.some(v=>privateArt(v,'cards')))return 'Imagem privada ainda indisponível nesta sessão.';
+ if(!back&&card.myp&&/altered art|alternate art|oversize|jumbo|signature|staff/i.test(card.myp.printing||''))return 'Arte especial sem imagem confirmada.';
+ if(!back&&card.game==='Pokémon'&&card.language==='Japonês'&&card.myp){const warning=mypIdentityWarning({edition_code:card.setCode,card_code:card.collectorNumber},'pokemon','Japanese');if(warning)return warning;}
+ return 'Nenhuma imagem disponível no cadastro.';
+}
 function artNext(urls){return urls.length>1?' data-art-next="'+esc(JSON.stringify(urls.slice(1)))+'"':'';}
 function renderSlot(card,index) {
   const number=String(index+1).padStart(3,'0'),urls=displayArt(card,true),art=urls[0]||'';
@@ -207,7 +218,7 @@ function normalizeScryfall(card){
 function catalogLanguage(code){return ({pt:'Português',en:'Inglês',ja:'Japonês',es:'Espanhol',fr:'Francês',de:'Alemão',it:'Italiano',ko:'Coreano',zh:'Chinês',th:'Tailandês',id:'Indonésio',ru:'Russo',zhs:'Chinês simplificado',zht:'Chinês tradicional'})[code]||code||'Não informado';}
 function filteredResults(rows,set,num,lang){const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();const language=c=>c.normalized?.language||catalogLanguage(c.lang);const wanted=lang==='unknown'?'Não informado':catalogLanguage(lang);return rows.map((c,i)=>({c,i})).filter(({c})=>(!set||norm(c.set_name+' '+(c.set||c.normalized?.setCode||'')).includes(norm(set)))&&(!num||norm(c.collector_number).includes(norm(num)))&&(!lang||language(c)===wanted)).sort((a,b)=>{const rank=c=>language(c)==='Português'?0:language(c)==='Inglês'?1:2;return rank(a.c)-rank(b.c);});}
 let mypCatalogActive=false,mypCatalogPrevious=[];
-function resetMypCatalog(){mypCatalogActive=false;mypCatalogPrevious=[];const b=$('mypCatalogSearch');if(b){b.hidden=!Object.hasOwn(mypGames(),$('catalogGame').value);b.textContent='Buscar na MYP Cards (nome exato)';b.disabled=false;}$('mypCatalogNote')&&($('mypCatalogNote').textContent='');}
+function resetMypCatalog(){mypCatalogActive=false;mypCatalogPrevious=[];const b=$('mypCatalogSearch');if(b){b.hidden=!Object.hasOwn(mypGames(),$('catalogGame').value);b.textContent='Buscar na MYP Cards (nome exato)';b.disabled=false;}$('mypCatalogNote')&&($('mypCatalogNote').textContent='');const diag=$('mypArtDiagnostics');if(diag){diag.hidden=true;diag.textContent='';}}
 // Supplemental art never changes the MYP product identity, language, finish or price.
 function mypSupplementalArt(item,game,previous=[],language=''){
  const urls=[],set=mypNorm(item.edition_code),names=new Set([mypNorm(item.name_en),mypNorm(item.name_pt)].filter(Boolean));
@@ -335,7 +346,7 @@ function mypCatalogRows(cards,game,checkedAt,previous=[]){
    const image=imageCandidates[0]||'';
    const imageFallback=!!image&&!preferred;
    const card=cleanCard({name,game:names[game],setName:(p.language==='Portuguese'?item.edition_pt:item.edition_en)||item.edition_en||item.edition_pt||item.edition_code,setCode:item.edition_code,collectorNumber:item.card_code,language:langs[p.language],rarity:game==='yugioh'&&p.language!=='Unknown'?p.printing:undefined,foil:mypFoil(p.printing,game),condition:'Não informada',imageSmall:image,imageLarge:image,myp:{id:item.internal_code,min:mypNumber(p.min_price),avg:null,checkedAt,printing:p.printing},recordedAt:new Date().toISOString()});
-   rows.push({name:card.name,set_name:card.setName,collector_number:card.collectorNumber,rarity:card.rarity,image_uris:{small:image||''},normalized:card,mypCatalog:true,printing:p.printing,artWarning:warning||(special?'Variante de arte especial: imagem não confirmada.':''),imageFallback,imageCandidates,preferredArt:preferred||'',artIdentity:{internal_code:item.internal_code,card_code:item.card_code,edition_code:item.edition_code,edition_en:item.edition_en,edition_pt:item.edition_pt,name_en:item.name_en,name_pt:item.name_pt}});
+   rows.push({name:card.name,set_name:card.setName,collector_number:card.collectorNumber,rarity:card.rarity,image_uris:{small:image||''},normalized:card,mypCatalog:true,printing:p.printing,artWarning:warning||(special?'Variante de arte especial: imagem não confirmada.':''),imageFallback,imageCandidates,artLoadState:image?'pending':'missing',preferredArt:preferred||'',artIdentity:{internal_code:item.internal_code,card_code:item.card_code,edition_code:item.edition_code,edition_en:item.edition_en,edition_pt:item.edition_pt,name_en:item.name_en,name_pt:item.name_pt}});
   }
  }
  return rows;
@@ -343,6 +354,7 @@ function mypCatalogRows(cards,game,checkedAt,previous=[]){
 function setMypResultArt(row,url){
  row.image_uris.small=row.normalized.imageSmall=row.normalized.imageLarge=url||'';
  row.imageFallback=!!url&&url!==row.preferredArt;
+ row.artLoadState=url?'pending':row.imageCandidates?.length?'failed':'missing';
 }
 function nextMypResultArt(row,url){
  const i=row.imageCandidates.indexOf(url);
@@ -352,7 +364,11 @@ function supplementalArtSource(url){
  const sources={'images.pokemontcg.io':'Pokémon TCG API','assets.tcgdex.net':'TCGdex','img.cardcorpus.com':'CardCorpus','cards.scryfall.io':'Scryfall','product-images.tcgplayer.com':'TCGplayer','tcgplayer-cdn.tcgplayer.com':'TCGplayer','images.apitcg.com':'APITCG','images.ygoprodeck.com':'YGOPRODeck','world.digimoncard.com':'Digimon Card Game','images.digimoncard.io':'DigimonCard.io','optcgapi.com':'OPTCG API','www.optcgapi.com':'OPTCG API','en.onepiece-cardgame.com':'One Piece Card Game','www.onepiece-cardgame.com':'One Piece Card Game','onepiece-cardgame.com':'One Piece Card Game','cdn.lorcana-api.com':'Lorcana API','api.lorcana-api.com':'Lorcana API','lorcana-api.com':'Lorcana API'};
  try{return sources[new URL(url).hostname]||'';}catch{return '';}
 }
-function mypArtLabel(row){if(row.artWarning)return ' · '+row.artWarning;const source=supplementalArtSource(row.image_uris.small);return source?' · Arte de referência: '+source+' (idioma/acabamento podem variar)':row.imageFallback?' · Arte de referência (idioma/acabamento não confirmado)':row.image_uris.small?'':' · Arte indisponível';}
+function mypArtState(row){if(row.artWarning)return 'warning';if(!row.image_uris?.small)return row.artLoadState==='failed'?'failed':'missing';return row.artLoadState==='loaded'?'loaded':'pending';}
+function mypArtSummary(rows){const counts={loaded:0,pending:0,missing:0,failed:0,warning:0};for(const row of rows)counts[mypArtState(row)]++;return counts;}
+function updateMypArtDiagnostics(){const node=$('mypArtDiagnostics');if(!node)return;node.hidden=!mypCatalogActive;if(!mypCatalogActive){node.textContent='';return;}const c=mypArtSummary(searchResults);node.textContent='Imagens das variantes: '+c.loaded+' carregadas · '+c.pending+' aguardando visualização/carregamento · '+c.missing+' sem fonte confirmada · '+c.failed+' falhas de carregamento · '+c.warning+' divergências/variantes especiais.';}
+function mypArtLabel(row){const state=mypArtState(row);if(state==='warning')return ' · '+row.artWarning;if(state==='failed')return ' · Falha no carregamento das fontes disponíveis';if(state==='missing')return ' · Sem imagem confirmada';const source=supplementalArtSource(row.image_uris.small),status=state==='loaded'?'Imagem carregada':'Imagem a carregar';return source?' · '+status+' · Arte de referência: '+source+' (idioma/acabamento podem variar)':row.imageFallback?' · '+status+' · Arte de referência (idioma/acabamento não confirmado)':' · '+status;}
+function handleMypResultImageLoad(e){const img=e.target;if(img?.tagName!=='IMG'||!img.naturalWidth)return;const node=img.closest('[data-result]'),row=node&&searchResults[Number(node.dataset.result)];if(!row?.mypCatalog||!node.isConnected||img.getAttribute('src')!==row.image_uris.small)return;row.artLoadState='loaded';const label=node.querySelector('.myp-art-status');if(label)label.textContent=mypArtLabel(row);updateMypArtDiagnostics();}
 function probeMypArt(url){
  return new Promise(resolve=>{
   if(!url)return resolve(false);
@@ -374,7 +390,7 @@ function handleMypResultImageError(e){
  if(img.getAttribute('src')!==row.image_uris.small)return;
  const url=nextMypResultArt(row,row.image_uris.small);setMypResultArt(row,url);
  const label=node.querySelector('.myp-art-status');if(label)label.textContent=mypArtLabel(row);
- if(url)img.src=url;else img.parentElement.innerHTML=svg('layers');
+ if(url)img.src=url;else img.parentElement.innerHTML=svg('layers');updateMypArtDiagnostics();
 }
 async function selectMypResult(node,result){
  if(node.disabled)return;
@@ -384,7 +400,7 @@ async function selectMypResult(node,result){
   const img=node.querySelector('.result-img img');
   const url=img?.complete&&img.naturalWidth>0&&img.getAttribute('src')===result.image_uris.small?result.image_uris.small:await resolveMypResultArt(result);
   if(!dialog.open||!node.isConnected||searchResults!==results||targetSlot!==slot||activeBinder().id!==binder||!$('searchTab').classList.contains('active'))return;
-  setMypResultArt(result,url);
+  setMypResultArt(result,url);if(url)result.artLoadState='loaded';updateMypArtDiagnostics();
   if(!url&&!window.confirm((result.artWarning?result.artWarning+' ':'A arte desta impressão está indisponível. ')+'Adicionar sem imagem?'))return;
   const artSource=supplementalArtSource(url);if(artSource&&!window.confirm('Arte de referência da mesma edição e número, fornecida por '+artSource+'. Idioma e acabamento visual podem variar. Adicionar?'))return;if(!artSource&&result.imageFallback&&!window.confirm('A arte disponível é de outro idioma, da mesma impressão. Adicionar com essa imagem ilustrativa?'))return;
   addCard(result.normalized);
@@ -436,6 +452,7 @@ function regularResultCard(row){
  return {...c,imageSmall:art,imageLarge:art&&c.imageLarge&&!row.catalogFailed.includes(c.imageLarge)?c.imageLarge:art};
 }
 function renderSearchResults(){
+  updateMypArtDiagnostics();
   const visible=filteredResults(searchResults,$('filterSet').value,$('filterNumber').value,$('filterLanguage').value);
   if(!visible.length){$('searchResults').innerHTML=emptySearch('Nenhuma impressão encontrada','Tente pesquisar outro nome ou cadastrar a carta manualmente.');return;}
   $('searchResults').innerHTML=visible.map(({c,i})=>{
@@ -507,7 +524,7 @@ function renderDetails(){
   const source=!card.demo&&(card.myp||[card.imageSmall,card.imageLarge].some(v=>/^https:\/\/img\.mypcards\.com\/img\//.test(v||'')))?mypCredit+artCredit:card.demo?'Exemplo ilustrativo. Não corresponde a uma impressão cadastrada.':card.scryfallUrl?`Dados da carta: <a href="${esc(card.scryfallUrl)}" target="_blank" rel="noopener noreferrer">Scryfall ${svg('external-link')}</a>`:'Cadastro criado manualmente.';
   const urls=detailBack?[safeUrl(card.imageBack)].filter(Boolean):displayArt(card),img=urls[0]||'';
   const fields=[['TCG',card.game],['Coleção',card.setName],['Número',card.collectorNumber],['Raridade',card.rarity],['Estado de Conservação',card.condition],['Idioma',card.language],['Acabamento',card.myp?.printing||(card.foil?'Foil':'Normal')],['Espaço no fichário',String(activeDetailSlot+1).padStart(3,'0')]];
-  $('detailsContent').innerHTML=`<div class="details-layout"><div class="details-art">${img?`<img src="${esc(img)}"${artNext(urls)} alt="${esc(card.name)}">`:''}<div class="card-fallback ${img?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6552a0')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Prévia ilustrativa':card.game)}</span></div></div><div class="details-data"><div class="details-data-top"><div><div class="modal-eyebrow">FICHA DA CARTA</div><h2 id="detailsDialogTitle">${esc(card.name)}</h2><p class="details-sub">${esc(card.setName||'Sem coleção')}</p></div><button class="close-button" data-close="detailsDialog" aria-label="Fechar">${svg('x')}</button></div><div class="detail-price"><small>${card.priceBrl!=null?'PREÇO INFORMADO · BRL':card.myp?.min!=null?'MYP CARDS · BRL':'REFERÊNCIA CONVERTIDA · BRL'}</small><strong>${esc(card.demo?'Demonstração':price(brl(card)))}</strong></div>${acquisitionPanel(card)}${mypPanel(card)}<div class="detail-grid">${fields.map(([label,value])=>`<div class="detail-field"><small>${esc(label)}</small><strong${label==='Espaço no fichário'?' id="detailSlotNumber"':''}>${esc(value||'Não informado')}</strong></div>`).join('')}</div><div class="detail-actions"><button class="button button-primary" id="editCardButton">${svg('pencil')} Editar</button>${card.imageBack?`<button class="button button-ghost" id="flipCardFace">${svg('refresh-cw')} Virar</button>`:''}<button class="button button-danger" id="removeCardButton">${svg('trash')} Remover</button></div><div class="details-source">${source}</div></div></div>`;
+  $('detailsContent').innerHTML=`<div class="details-layout"><div class="details-art">${img?`<img src="${esc(img)}"${artNext(urls)}${!detailBack&&!safeUrl(card.imageLarge)&&!safeUrl(card.imageSmall)?' data-art-recovered="1"':''} alt="${esc(card.name)}">`:''}<div class="card-fallback ${img?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6552a0')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Prévia ilustrativa':card.game)}</span></div></div><div class="details-data"><div class="details-data-top"><div><div class="modal-eyebrow">FICHA DA CARTA</div><h2 id="detailsDialogTitle">${esc(card.name)}</h2><p class="details-sub">${esc(card.setName||'Sem coleção')}</p></div><button class="close-button" data-close="detailsDialog" aria-label="Fechar">${svg('x')}</button></div><div class="detail-price"><small>${card.priceBrl!=null?'PREÇO INFORMADO · BRL':card.myp?.min!=null?'MYP CARDS · BRL':'REFERÊNCIA CONVERTIDA · BRL'}</small><strong>${esc(card.demo?'Demonstração':price(brl(card)))}</strong></div>${acquisitionPanel(card)}${mypPanel(card)}<div class="detail-grid">${fields.map(([label,value])=>`<div class="detail-field"><small>${esc(label)}</small><strong${label==='Espaço no fichário'?' id="detailSlotNumber"':''}>${esc(value||'Não informado')}</strong></div>`).join('')}</div><div class="detail-actions"><button class="button button-primary" id="editCardButton">${svg('pencil')} Editar</button>${card.imageBack?`<button class="button button-ghost" id="flipCardFace">${svg('refresh-cw')} Virar</button>`:''}<button class="button button-danger" id="removeCardButton">${svg('trash')} Remover</button></div>${card.demo?'':`<div class="detail-field"><small>Imagem na ficha</small><strong id="detailArtStatus" role="status">${esc(initialDetailArtStatus(card,urls,detailBack))}</strong></div>`}<div class="details-source">${source}</div></div></div>`;
   if(card.myp&&!card.demo&&card.game==='Magic: The Gathering')mypWidget(card);
 }
 function startEdit(){if(denyWrite())return;const c=activeBinder().slots[activeDetailSlot];if(!c)return;const f=$('editForm');for(const name of ['name','setName','collectorNumber','rarity','priceBrl','acquisitionBrl','condition','language','imageLarge']){const node=f.elements.namedItem(name);if(node)node.value=(name==='condition'?({'Lightly Played (LP)':'Slightly Played (SP)','Damaged':'Damaged (DMG)'}[c[name]]||c[name]):c[name])??'';}f.elements.namedItem('foil').checked=!!c.foil;resetArt('edit',c);f.elements.namedItem('imageLarge').value='';closeModal('detailsDialog');showModal('editDialog');}
@@ -660,6 +677,7 @@ function setupEvents(){
   $('catalogGame').addEventListener('change',()=>searchDebounced($('searchInput').value));
   $('searchInput').addEventListener('input',e=>searchDebounced(e.target.value));
   $('searchResults').addEventListener('error',handleMypResultImageError,true);
+  $('searchResults').addEventListener('load',handleMypResultImageLoad,true);
   $('searchResults').addEventListener('click',e=>{const node=e.target.closest('[data-result]');const result=node&&searchResults[Number(node.dataset.result)];if(!result)return;if(result.mypCatalog){void selectMypResult(node,result);return;}addCard(regularResultCard(result));});
   for(const mode of ['manual','edit']){$(mode+'ArtFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;const form=$(mode+'Form'),submit=form.querySelector('button[type=submit]');if(submit)submit.disabled=true;try{setArtDraft(mode,await compressCardArt(file));form.elements.namedItem('imageLarge').value='';}catch(err){toast(err.message||'Imagem inválida.','error');}finally{if(submit)submit.disabled=false;}});}
  $('restoreArt').addEventListener('click',()=>{const c=activeBinder().slots[activeDetailSlot];if(!c?.originalArt){toast('Não há imagem original registrada.','error');return;}if(privateArt(c.originalArt.large,'cards')||privateArt(c.originalArt.small,'cards')){toast('Imagem original indisponível. Sincronize ou recupere o arquivo original antes de restaurar.','error');return;}setArtDraft('edit',c.originalArt.large||c.originalArt.small);artDraft.edit='restore';$('editForm').elements.namedItem('imageLarge').value='';});
