@@ -31,8 +31,15 @@ async function request(u){const r=response();await relay({method:'GET',query:{ur
  class FakeImage{set src(v){attempts.push(v);assert.equal(this.crossOrigin,'anonymous');queueMicrotask(async()=>{if(v===expected){this.onerror(Error('CORS'));return;}try{const target=new URL(v,'https://cardfolio-vercel.vercel.app');const result=await request(target.searchParams.get('url'));if(result.code===200)this.onload();else this.onerror(Error('relay'));}catch(e){this.onerror(e);}});}}
  const context={Image:FakeImage,location:{protocol:'https:'}};vm.createContext(context);vm.runInContext(loader+'\nthis.cardArt=cardArt;',context);
  const card={imageLarge:url,imageSmall:url};assert(await context.cardArt(card) instanceof FakeImage);assert.deepEqual(attempts,[url,'/api/card-image?url='+encodeURIComponent(url)]);
- assert(await context.cardArt(card) instanceof FakeImage);assert.deepEqual(attempts,[url,"/api/card-image?url="+encodeURIComponent(url),url]);
+ assert(await context.cardArt(card) instanceof FakeImage);assert.deepEqual(attempts,[url,"/api/card-image?url="+encodeURIComponent(url)]);
  expected=brook;attempts.length=0;const brookCard={imageLarge:brook,imageSmall:brook};assert(await context.cardArt(brookCard) instanceof FakeImage);assert.deepEqual(attempts,[brook,'/api/card-image?url='+encodeURIComponent(brook)]);
- assert(await context.cardArt(brookCard) instanceof FakeImage);assert.deepEqual(attempts,[brook,'/api/card-image?url='+encodeURIComponent(brook),brook]);
+ assert(await context.cardArt(brookCard) instanceof FakeImage);assert.deepEqual(attempts,[brook,'/api/card-image?url='+encodeURIComponent(brook)]);
+ // Exact English Grotle art fallback, coalesced calls, no card mutation.
+ const original='https://img.mypcards.com/img/2/2098/pokemon_tef_164_162/pokemon_tef_164_162_en.jpg',alt='https://assets.tcgdex.net/en/sv/sv05/164/high.webp';
+ const calls=[];let altAvailable=true;
+ class CorsImage{set src(v){calls.push(v);assert.equal(this.crossOrigin,'anonymous');queueMicrotask(()=>{if(v==='/api/card-image?url='+encodeURIComponent(alt)&&altAvailable)this.onload();else this.onerror(Error('unavailable'));});}}
+ const ctx={Image:CorsImage,location:{protocol:'https:'}};vm.createContext(ctx);vm.runInContext(loader+'\nthis.cardArt=cardArt;',ctx);
+ const grotle={imageLarge:original,imageSmall:original};const before=JSON.stringify(grotle);altAvailable=false;await assert.rejects(ctx.cardArt(grotle));assert.deepEqual(calls,[original,alt,'/api/card-image?url='+encodeURIComponent(alt),'/api/card-image?url='+encodeURIComponent(original)]);
+ calls.length=0;altAvailable=true;const pair=await Promise.all([ctx.cardArt(grotle),ctx.cardArt(grotle)]);assert.equal(pair[0],pair[1]);assert.deepEqual(calls,[original,alt,'/api/card-image?url='+encodeURIComponent(alt)]);await ctx.cardArt(grotle);assert.equal(calls.length,3);assert.equal(JSON.stringify(grotle),before);
  console.log('PASS: restricted SBrauble image route, budget, redirects, content type, size, real cardArt loader fallback and caching (mock).');
 })().catch(e=>{console.error(e);process.exitCode=1;});

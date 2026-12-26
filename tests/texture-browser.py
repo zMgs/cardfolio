@@ -1,0 +1,50 @@
+"""Chromium canvas regression for exact Grotle alternate art; all HTTP responses simulated."""
+from pathlib import Path
+import base64
+from urllib.parse import urlsplit, parse_qs
+from playwright.sync_api import sync_playwright
+
+root=Path(__file__).resolve().parents[1]
+src=(root/'binder3d.js').read_text()
+loader=src[src.index('const imageCache='):src.index('function cover(')]
+original='https://img.mypcards.com/img/2/2098/pokemon_tef_164_162/pokemon_tef_164_162_en.jpg'
+alt='https://assets.tcgdex.net/en/sv/sv05/164/high.webp'
+origin='https://cardfoliotcg.vercel.app'
+png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR2cAAAAASUVORK5CYII=')
+with sync_playwright() as p:
+    browser=p.chromium.launch(headless=True,args=['--no-sandbox'])
+    page=browser.new_page()
+    attempts=[]
+    def route(r):
+        u=r.request.url
+        if u==origin+'/':
+            r.fulfill(status=200,content_type='text/html',body='<canvas width="2" height="2"></canvas>')
+        elif u in (original,alt):
+            attempts.append(u)
+            # Real browser must reject images without CORS before drawing to a canvas.
+            r.fulfill(status=200,content_type='image/png',body=png)
+        elif u.startswith(origin+'/api/card-image?'):
+            target=parse_qs(urlsplit(u).query).get('url',[''])[0]
+            attempts.append('relay:'+target)
+            if target==alt:r.fulfill(status=200,content_type='image/png',body=png)
+            else:r.fulfill(status=502,body='Image unavailable')
+        else:r.abort()
+    page.route('**/*',route)
+    page.goto(origin+'/')
+    page.evaluate(loader+'\nwindow.loadTexture=cardArt;')
+    result=page.evaluate("""async original=>{
+        const card={imageSmall:original,imageLarge:original};
+        const [a,b]=await Promise.all([loadTexture(card),loadTexture(card)]);
+        const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+        ctx.drawImage(a,0,0,2,2);
+        const bytes=[...ctx.getImageData(0,0,1,1).data];
+        const data=canvas.toDataURL();
+        await loadTexture(card);
+        return {same:a===b,bytes,data,stored:card.imageLarge};
+    }""",original)
+    assert result['same'] and result['stored']==original
+    assert result['data'].startswith('data:image/png;base64,')
+    assert result['bytes'][3]>0
+    assert attempts==[original,alt,'relay:'+alt],attempts
+    browser.close()
+    print('PASS: real Chromium CORS rejection, exact alternate relay, canvas readback and shared texture cache.')

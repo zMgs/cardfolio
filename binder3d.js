@@ -10,9 +10,19 @@ fixedView.addEventListener('change',()=>{if(fixedView.matches)resetOrientation()
 const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.78,...extra});
 function box(w,h,d,m,x,y,z,parent=root){const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);parent.add(o);return o;}
 function texture(c){const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;}
-const imageCache=new Map();
-function loadArt(url){if(!url)return Promise.reject(Error('empty'));if(imageCache.has(url))return imageCache.get(url);const promise=new Promise((resolve,reject)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>resolve(im);im.onerror=reject;im.src=url;});imageCache.set(url,promise);promise.catch(()=>imageCache.delete(url));return promise;}
-async function cardArt(card){const urls=[...new Set([card.imageLarge,card.imageSmall,...[card.imageLarge,card.imageSmall].filter(u=>u&&u.includes("assets.tcgdex.net")).map(u=>u.replace(/\.webp$/, ".png"))].filter(u=>u&&/^(https:\/\/|data:image\/jpeg;base64,)/i.test(u)))];for(const url of urls){for(const candidate of [url,...(location.protocol==='https:'?['/api/card-image?url='+encodeURIComponent(url)]:[])]){try{return await loadArt(candidate);}catch{}}}throw Error('Imagem indisponível');}
+const imageCache=new Map(),resolvedArt=new Map();
+// Exact, verified alternate artwork for the same language, set and collector number.
+// Rendering only: never rewrite the stored card or its marketplace metadata.
+const textureAlternates=new Map([['https://img.mypcards.com/img/2/2098/pokemon_tef_164_162/pokemon_tef_164_162_en.jpg','https://assets.tcgdex.net/en/sv/sv05/164/high.webp']]);
+function loadArt(url){if(!url)return Promise.reject(Error('empty'));if(imageCache.has(url))return imageCache.get(url);const promise=new Promise((resolve,reject)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>resolve(im);im.onerror=reject;im.src=url;});if(imageCache.size>=128)imageCache.delete(imageCache.keys().next().value);imageCache.set(url,promise);promise.catch(()=>{if(imageCache.get(url)===promise)imageCache.delete(url);});return promise;}
+function cardArt(card){
+ const urls=[...new Set([card.imageLarge,card.imageSmall,...[card.imageLarge,card.imageSmall].filter(u=>u&&u.includes("assets.tcgdex.net")).map(u=>u.replace(/\.webp$/, ".png"))].filter(u=>u&&/^(https:\/\/|data:image\/jpeg;base64,)/i.test(u)))];
+ const key=JSON.stringify(urls);if(resolvedArt.has(key))return resolvedArt.get(key);
+ const relay=url=>location.protocol==='https:'&&/^https:\/\//i.test(url)?['/api/card-image?url='+encodeURIComponent(url)]:[];
+ const candidates=[...new Set(urls.flatMap(url=>{const alt=textureAlternates.get(url);return alt?[url,alt,...relay(alt),...relay(url)]:[url,...relay(url)];}))];
+ const promise=(async()=>{for(const candidate of candidates){try{return await loadArt(candidate);}catch{}}throw Error('Imagem indisponível');})();
+ if(resolvedArt.size>=128)resolvedArt.delete(resolvedArt.keys().next().value);resolvedArt.set(key,promise);promise.catch(()=>{if(resolvedArt.get(key)===promise)resolvedArt.delete(key);});return promise;
+}
 function cover(b){const c=document.createElement('canvas');c.width=1600;c.height=1024;const x=c.getContext('2d');const color=b.customColor||({violet:'#6750bf',emerald:'#276d65',cobalt:'#305c9f',rose:'#9d3c69',amber:'#9c6831',slate:'#525b70'}[b.color])||'#276d65';x.fillStyle=color;x.fillRect(0,0,c.width,c.height);const t=texture(c);function finish(){for(let i=0;i<c.width;i+=4){x.fillStyle='#ffffff16';x.fillRect(i,0,1,c.height);}for(let i=0;i<c.height;i+=4){x.fillStyle='#00000025';x.fillRect(0,i,c.width,1);}x.strokeStyle='#ffffff65';x.lineWidth=3;x.setLineDash([5,5]);x.strokeRect(20,20,c.width-40,c.height-40);t.needsUpdate=true;}if(/^data:image\/jpeg;base64,/.test(b.coverImage||'')){loadArt(b.coverImage).then(im=>{const scale=Math.max(c.width/im.width,c.height/im.height);x.drawImage(im,(c.width-im.width*scale)/2,(c.height-im.height*scale)/2,im.width*scale,im.height*scale);finish();}).catch(()=>{});}finish();return t;}
 function wrapCover(mesh,t,start,end){const uv=mesh.geometry.attributes.uv;const group=mesh.geometry.groups[5];const ids=new Set();for(let i=group.start;i<group.start+group.count;i++)ids.add(mesh.geometry.index.getX(i));for(const i of ids)uv.setX(i,start+(end-start)*uv.getX(i));uv.needsUpdate=true;const plain=mesh.material;mesh.material=[plain,plain,plain,plain,plain,mat(0xffffff,{map:t})];}
 function grid(){return api.binder().gridSize||3;}
