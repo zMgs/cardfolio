@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+const {swuImage,swuRows,apiRows}=require('../server/catalog-normalize');
+const handler=require('../api/catalog-search');
+const front='https://cdn.swu-db.com/images/cards/JTL/016.png',back='https://cdn.swu-db.com/images/cards/JTL/016-b.png';
+const card={Name:'Admiral Ackbar',Subtitle:"It's A Trap!",Set:'JTL',Number:'016',Rarity:'Common',VariantType:'Normal',FrontArt:front,BackArt:back};
+const rows=swuRows({data:[card,card,{...card,Number:'1012',VariantType:'Showcase',FrontArt:'https://cdn.swu-db.com/images/cards/JTL/1012.png',BackArt:back},{...card,Number:'999',VariantType:'Foil',FrontArt:front}]});
+assert.equal(rows.length,3);assert.equal(rows[0].imageLarge,front);assert.equal(rows[0].imageBack,back);assert.equal(rows[1].imageBack,'');assert.equal(rows[2].imageLarge,'');assert.equal(rows[2].foil,true);
+for(const v of [front+'?token=x',front+'#x',front.replace('/016.png','/../016.png'),front.replace('cdn.swu-db.com','evil.test'),front.replace('.png','.svg'),'https://cdn.swu-db.com/admin.png'])assert.equal(swuImage(v),'');
+const product={type:'card',name:'Fixture',tcg:{_id:'gundam'},set:{name:'Set',code:'GD01'},attributes:{Number:'GD01-001'},images:[{small:'https://api.apitcg.com/api/silhouettes/534.svg?v=abc',medium:'https://tcgplayer-cdn.tcgplayer.com/product/123_400w.jpg'}]};
+const a=apiRows({data:[product,{...product,type:'sealed'},{...product,tcg:{_id:'other'}}]},'gundam');
+assert.equal(a.length,1);assert.equal(a[0].collectorNumber,'GD01-001');assert.equal(a[0].imageLarge,'https://tcgplayer-cdn.tcgplayer.com/product/123_400w.jpg');assert.equal(apiRows({data:[{...product,images:[{small:product.images[0].small}]}]},'gundam')[0].imageSmall,'');
+const res=()=>({setHeader(){},status(n){this.code=n;return this;},json(v){this.body=v;return this;},end(){return this;}});
+(async()=>{process.env.SUPABASE_URL='https://example.supabase.co';process.env.SUPABASE_PUBLISHABLE_KEY='sb_publishable_test';process.env.CARDFOLIO_CATALOG_BUDGET_TOKEN='cfb_'+'a'.repeat(64);delete process.env.APITCG_API_KEY;
+let calls=[],mode='ok';global.fetch=async(url,opts)=>{calls.push(String(url));if(String(url).includes('example.supabase.co'))return {ok:true,json:async()=>true};if(String(url).startsWith('https://api.swu-db.com/')){assert.equal(opts.headers['x-api-key'],undefined);return mode==='ok'?{ok:true,json:async()=>({data:[card]})}:{ok:false,status:mode==='limit'?429:502};}assert(String(url).startsWith('https://api.apitcg.com/api/products?'));assert.equal(opts.headers['x-api-key'],'fixture');return {ok:true,json:async()=>({data:[]})};};
+const run=async()=>{const r=res();await handler({method:'GET',query:{game:'star-wars-unlimited',q:'Ackbar'}},r);return r;};
+assert.equal((await run()).body.source,'SWUDB');assert.equal(calls.length,2);calls=[];mode='limit';process.env.APITCG_API_KEY='fixture';assert.equal((await run()).code,429);assert.equal(calls.length,2);calls=[];mode='fail';assert.equal((await run()).body.source,'APITCG');assert.equal(calls.length,4);console.log('PASS: exact SWU identity, safe images, APITCG placeholders and scoped fallback with independent budget.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

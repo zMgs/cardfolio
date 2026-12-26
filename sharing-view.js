@@ -9,6 +9,7 @@ export function safeCatalogImage(v){
  try{
   const u=new URL(v);
   if(u.protocol!=='https:'||u.port||u.username||u.password||u.search||u.hash)return '';
+  if(u.hostname==='cdn.swu-db.com')return u.href===v&&/^\/images\/cards\/[A-Z0-9]{2,8}\/[A-Z0-9]{1,8}(?:-b)?\.png$/.test(u.pathname)?v:'';
   if(u.hostname==='img.cardcorpus.com')return u.href===v&&/^\/s1\/(?:240|480|960)\/[a-f0-9]{32}\.avif$/.test(u.pathname)?v:'';
   if(u.hostname==='cmsassets.rgpub.io')return u.href===v&&/^\/sanity\/images\/dsfx7636\/game_data_live\/[a-f0-9]{40}-[0-9]+x[0-9]+\.(?:png|jpg|webp)$/.test(u.pathname)?v:'';
   if(u.hostname==='images.pokemontcg.io')return u.href===v&&/^\/(?:mcd19\/6|mcd21\/25)(?:_hires)?\.png$/.test(u.pathname)?v:'';

@@ -266,7 +266,7 @@ function safeSupplementalArt(v){
   const u=new URL(v);
   if(u.protocol!=='https:'||u.port||u.username||u.password||u.hash)return '';
   if(u.hostname==='img.cardcorpus.com')return !u.search&&u.href===v&&/^\/s1\/(?:240|480|960)\/[a-f0-9]{32}\.avif$/.test(u.pathname)?v:'';
-  const hosts=['cards.scryfall.io','assets.tcgdex.net','images.ygoprodeck.com','images.apitcg.com','tcgplayer-cdn.tcgplayer.com','product-images.tcgplayer.com','optcgapi.com','www.optcgapi.com','world.digimoncard.com','images.digimoncard.io','cdn.lorcana-api.com','api.lorcana-api.com','lorcana-api.com','en.onepiece-cardgame.com','www.onepiece-cardgame.com','onepiece-cardgame.com'];
+  const hosts=['cdn.swu-db.com','cards.scryfall.io','assets.tcgdex.net','images.ygoprodeck.com','images.apitcg.com','tcgplayer-cdn.tcgplayer.com','product-images.tcgplayer.com','optcgapi.com','www.optcgapi.com','world.digimoncard.com','images.digimoncard.io','cdn.lorcana-api.com','api.lorcana-api.com','lorcana-api.com','en.onepiece-cardgame.com','www.onepiece-cardgame.com','onepiece-cardgame.com'];
   if(!hosts.includes(u.hostname)||!/^\/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|webp)$/i.test(u.pathname))return '';
   if(u.search&&!(u.hostname==='cards.scryfall.io'&&/^\?\d+$/.test(u.search)))return '';
   u.search='';return u.href;
@@ -361,7 +361,7 @@ function nextMypResultArt(row,url){
  return i>=0?row.imageCandidates[i+1]||'':'';
 }
 function supplementalArtSource(url){
- const sources={'images.pokemontcg.io':'Pokémon TCG API','assets.tcgdex.net':'TCGdex','img.cardcorpus.com':'CardCorpus','cards.scryfall.io':'Scryfall','product-images.tcgplayer.com':'TCGplayer','tcgplayer-cdn.tcgplayer.com':'TCGplayer','images.apitcg.com':'APITCG','images.ygoprodeck.com':'YGOPRODeck','world.digimoncard.com':'Digimon Card Game','images.digimoncard.io':'DigimonCard.io','optcgapi.com':'OPTCG API','www.optcgapi.com':'OPTCG API','en.onepiece-cardgame.com':'One Piece Card Game','www.onepiece-cardgame.com':'One Piece Card Game','onepiece-cardgame.com':'One Piece Card Game','cdn.lorcana-api.com':'Lorcana API','api.lorcana-api.com':'Lorcana API','lorcana-api.com':'Lorcana API'};
+ const sources={'cdn.swu-db.com':'SWUDB','images.pokemontcg.io':'Pokémon TCG API','assets.tcgdex.net':'TCGdex','img.cardcorpus.com':'CardCorpus','cards.scryfall.io':'Scryfall','product-images.tcgplayer.com':'TCGplayer','tcgplayer-cdn.tcgplayer.com':'TCGplayer','images.apitcg.com':'APITCG','images.ygoprodeck.com':'YGOPRODeck','world.digimoncard.com':'Digimon Card Game','images.digimoncard.io':'DigimonCard.io','optcgapi.com':'OPTCG API','www.optcgapi.com':'OPTCG API','en.onepiece-cardgame.com':'One Piece Card Game','www.onepiece-cardgame.com':'One Piece Card Game','onepiece-cardgame.com':'One Piece Card Game','cdn.lorcana-api.com':'Lorcana API','api.lorcana-api.com':'Lorcana API','lorcana-api.com':'Lorcana API'};
  try{return sources[new URL(url).hostname]||'';}catch{return '';}
 }
 function mypArtState(row){if(row.artWarning)return 'warning';if(!row.image_uris?.small)return row.artLoadState==='failed'?'failed':'missing';return row.artLoadState==='loaded'?'loaded':'pending';}

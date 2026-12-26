@@ -19,6 +19,8 @@ function alternates(value){
  if(c)return ['480','960','240'].filter(n=>n!==c[1]).map(n=>'https://img.cardcorpus.com/s1/'+n+'/'+c[2]+'.avif');
  const t=v.match(/^https:\/\/(?:product-images\.tcgplayer\.com\/fit-in\/437x437\/([1-9][0-9]{0,9})\.jpg|tcgplayer-cdn\.tcgplayer\.com\/product\/([1-9][0-9]{0,9})_in_1000x1000\.jpg)$/);
  if(t){const id=t[1]||t[2];return [t[1]?'https://tcgplayer-cdn.tcgplayer.com/product/'+id+'_in_1000x1000.jpg':'https://product-images.tcgplayer.com/fit-in/437x437/'+id+'.jpg'];}
+ const size=v.match(/^https:\/\/tcgplayer-cdn\.tcgplayer\.com\/product\/([1-9][0-9]{0,9})_(200w|400w)\.jpg$/);
+ if(size)return ['https://tcgplayer-cdn.tcgplayer.com/product/'+size[1]+'_in_1000x1000.jpg'];
  return [];
 }
 // Already verified CardCorpus identities; recover only ordinary, exact saved variants.
@@ -39,7 +41,7 @@ function missing(card){
 }
 // Only catalog URLs go to the same-origin relay; never private signed URLs or arbitrary hosts.
 // The relay independently revalidates paths, type, size and the server budget.
-const relayHosts=new Set(['tcgplayer-cdn.tcgplayer.com','product-images.tcgplayer.com','images.apitcg.com','optcgapi.com','www.optcgapi.com','assets.tcgdex.net','images.ygoprodeck.com','cards.scryfall.io','world.digimoncard.com','digimoncard.io','images.digimoncard.io','api.lorcana-api.com','lorcana-api.com','cdn.lorcana-api.com','en.onepiece-cardgame.com','www.onepiece-cardgame.com','onepiece-cardgame.com','images.pokemontcg.io','cmsassets.rgpub.io','img.cardcorpus.com','img.mypcards.com','repositorio.sbrauble.com']);
+const relayHosts=new Set(['tcgplayer-cdn.tcgplayer.com','product-images.tcgplayer.com','images.apitcg.com','optcgapi.com','www.optcgapi.com','assets.tcgdex.net','images.ygoprodeck.com','cards.scryfall.io','world.digimoncard.com','digimoncard.io','images.digimoncard.io','api.lorcana-api.com','lorcana-api.com','cdn.lorcana-api.com','en.onepiece-cardgame.com','www.onepiece-cardgame.com','onepiece-cardgame.com','images.pokemontcg.io','cmsassets.rgpub.io','img.cardcorpus.com','img.mypcards.com','repositorio.sbrauble.com','cdn.swu-db.com']);
 function relayable(value){const v=clean(value),m=v.match(/^https:\/\/([a-z0-9.-]+)\/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|webp|gif|avif)$/i);return !!m&&relayHosts.has(m[1]);}
 function display(card,small=false){const first=small?[card?.imageSmall,card?.imageLarge]:[card?.imageLarge,card?.imageSmall];return unique([...first,...first.flatMap(alternates),...missing(card)]);}
 globalThis.CardfolioArt=Object.freeze({alternates,missing,relayable,display});

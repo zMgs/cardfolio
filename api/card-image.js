@@ -1,10 +1,12 @@
 const {permit}=require('../server/catalog-budget');
 const {image:mypImage}=require('../server/myp-image');
+const {swuImage}=require('../server/catalog-normalize');
 // Restricted image relay for catalogs that do not send CORS headers.
 // SBrauble: only public Pokemon and One Piece card-image directories.
 const hosts = new Set(['tcgplayer-cdn.tcgplayer.com','product-images.tcgplayer.com','images.apitcg.com','optcgapi.com','www.optcgapi.com','assets.tcgdex.net','images.ygoprodeck.com','images.ygoprodeck.com','cards.scryfall.io','world.digimoncard.com','digimoncard.io','images.digimoncard.io','api.lorcana-api.com','lorcana-api.com','cdn.lorcana-api.com','en.onepiece-cardgame.com','www.onepiece-cardgame.com','onepiece-cardgame.com']);
 function allowedImage(u,raw){
  if(u.protocol!=='https:'||u.port||u.username||u.password)return false;
+ if(u.hostname==='cdn.swu-db.com')return swuImage(raw)===raw&&u.href===raw;
  if(u.hostname==='images.pokemontcg.io')return u.href===raw&&!u.search&&!u.hash&&/^\/(?:mcd19\/6|mcd21\/25)(?:_hires)?\.png$/.test(u.pathname);
  if(u.hostname==='cmsassets.rgpub.io')return u.href===raw&&!u.search&&!u.hash&&/^\/sanity\/images\/dsfx7636\/game_data_live\/[a-f0-9]{40}-[0-9]+x[0-9]+\.(?:png|jpg|webp)$/.test(u.pathname);
  if(u.hostname==='img.cardcorpus.com')return u.href===raw&&!u.search&&!u.hash&&/^\/s1\/(?:240|480|960)\/[a-f0-9]{32}\.avif$/.test(u.pathname);
