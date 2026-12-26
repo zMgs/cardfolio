@@ -1,9 +1,9 @@
 // Preview-only client. The server-side membership check is the authorization boundary.
 const STAGING='https://eseriesfgzxypchgxurr.supabase.co';
 const $=id=>document.getElementById(id);
-let client=null,epoch=0,working=false,current=null;
+let client=null,epoch=0,working=false,current=null,authorizedUid=null;
 function node(tag,value,cls){const e=document.createElement(tag);if(value!==undefined)e.textContent=String(value);if(cls)e.className=cls;return e;}
-function deny(title,detail,login=false){epoch++;current=null;$('console').hidden=true;for(const id of ['metrics','invites','budgets','storage','events','slot'])$(id).replaceChildren();$('email').value='';$('actionStatus').textContent='';$('gate').hidden=false;$('gateTitle').textContent=title;$('gateText').textContent=detail;$('loginLink').hidden=!login;}
+function deny(title,detail,login=false){epoch++;current=null;authorizedUid=null;$('console').hidden=true;for(const id of ['metrics','invites','budgets','storage','events','slot'])$(id).replaceChildren();$('email').value='';$('actionStatus').textContent='';$('gate').hidden=false;$('gateTitle').textContent=title;$('gateText').textContent=detail;$('loginLink').hidden=!login;}
 const integer=n=>Number.isSafeInteger(n)&&n>=0?n:0;
 const fmt=n=>integer(n).toLocaleString('pt-BR');
 function setStatus(s,error=false){$('actionStatus').textContent=s;$('actionStatus').classList.toggle('error',error);}
@@ -28,10 +28,11 @@ function render(d){
 async function run(action='overview',slot=null,email=null){
  if(working||!client)return;working=true;const token=++epoch;$('refresh').disabled=true;$('add').disabled=true;for(const b of $('invites').querySelectorAll('button'))b.disabled=true;
  try{const {data:{session},error:authError}=await client.auth.getSession();if(token!==epoch)return;if(authError||!session){deny('Sessão necessária','Entre no Cardfolio neste mesmo endereço de Staging.',true);return;}
+ const uid=session.user?.id;if(!uid){deny('Sessão necessária','Entre novamente no Staging.',true);return;}if(authorizedUid&&authorizedUid!==uid){deny('Conta alterada','Reabra a central para verificar a nova conta.',true);return;}authorizedUid=uid;
  const {data,error}=await client.rpc('cardfolio_admin_console_v1',{p_action:action,p_slot:slot,p_email:email});if(token!==epoch)return;
  if(error){if(error.code==='42501'||error.code==='PGRST301'){deny('Acesso administrativo restrito','Esta conta não possui autorização administrativa ou a sessão expirou.');return;}throw Error('Request failed');}
  working=false;render(data);if(action!=='overview'){if(action==='invite')$('email').value='';setStatus('Alteração registrada no Staging.');}else setStatus('');
- }catch{if(token===epoch){if(!current)deny('Central indisponível','Não foi possível verificar o acesso. Reabra a página e tente novamente.',true);else setStatus('Não foi possível concluir. Atualize antes de tentar novamente.',true);}}
+ }catch{if(token===epoch){if(!current)deny('Central indisponível','Não foi possível verificar o acesso. Reabra a página e tente novamente.',true);else deny('Central indisponível','Não foi possível confirmar os dados. Reabra a central para consultar o estado atual.',true);}}
  finally{working=false;$('refresh').disabled=false;if(current){$('add').disabled=$('slot').options.length===0;for(const b of $('invites').querySelectorAll('button'))b.disabled=false;}}
 }
 $('refresh').onclick=()=>void run();
@@ -39,7 +40,7 @@ $('inviteForm').onsubmit=e=>{e.preventDefault();if(!current)return;const slot=Nu
 async function init(){try{const r=await fetch('/api/auth-config',{cache:'no-store'});if(!r.ok)throw Error();const config=await r.json();if(config.url!==STAGING||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.key||'')){deny('Central disponível apenas em Staging','O ambiente oficial permanece inalterado.');return;}
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/+esm');
  client=createClient(config.url,config.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'cardfolio-auth-v9'}});
- client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||!session)deny('Sessão necessária','Entre no Cardfolio neste mesmo endereço de Staging.',true);});
+ client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||!session||(authorizedUid&&session.user?.id!==authorizedUid))deny('Sessão necessária','Entre no Cardfolio neste mesmo endereço de Staging.',true);});
  await run();
  }catch{deny('Central indisponível','Não foi possível verificar o ambiente de homologação.',true);}}
 window.addEventListener('pagehide',()=>deny('Sessão necessária','Reabra a página para validar o acesso.'));
