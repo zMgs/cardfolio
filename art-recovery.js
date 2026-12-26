@@ -49,7 +49,7 @@ function productArt(card){const id=card?.myp?.tcgProductId;if(!Number.isSafeInte
 function display(card,small=false){const first=small?[card?.imageSmall,card?.imageLarge]:[card?.imageLarge,card?.imageSmall];return unique([...first,...first.flatMap(alternates),...missing(card),...productArt(card)]);}
 // Dynamic exact identity resolution. Never send names, user IDs, signed URLs or custom images.
 const langCodes={'Inglês':'en','Português':'pt','Japonês':'ja','Espanhol':'es','Francês':'fr','Alemão':'de','Italiano':'it','Coreano':'ko','Russo':'ru','Chinês simplificado':'zhs','Chinês tradicional':'zht'};
-const games={'Magic: The Gathering':'magic','Pokémon':'pokemon','Star Wars: Unlimited':'star-wars-unlimited','Riftbound':'riftbound'};
+const games={'Magic: The Gathering':'magic','Pokémon':'pokemon','Star Wars: Unlimited':'star-wars-unlimited','Riftbound':'riftbound','One Piece':'onepiece','Disney Lorcana':'lorcana'};
 function identity(card){
  if(!card||card.originalArt||[card.imageSmall,card.imageLarge,card.image].some(v=>typeof v==='string'&&(/^(?:cf-image:|data:)/.test(v)||/\/storage\/v1\/object\/sign\//.test(v))))return null;
  if(/altered art|alternate art|oversize|jumbo|signature|staff|showcase|masterball|pokeball/i.test(card.myp?.printing||''))return null;
@@ -57,10 +57,12 @@ function identity(card){
  // Canonical MYP URL must agree with the language. Existing records may have no MYP ID in public views.
  const m=[card.imageLarge,card.imageSmall,card.image].map(v=>clean(v)).map(v=>v.match(/^https:\/\/img\.mypcards\.com\/img\/[0-9]+\/[0-9]+\/((magic|pokemon)_([a-z0-9]+)_([a-z0-9]+)(?:_([0-9]+))?)\/\1_(en|pt|ja|es|fr|de|it|ko|ru)(?:-[0-9]{9,12})?\.(?:jpg|jpeg|png|webp)$/)).find(Boolean);
  if(m){if(game&&game!==m[2]||set&&set!==m[3]||lang&&lang!==m[6])return null;game=m[2];set=m[3];lang=m[6];if(!num)num=m[4]+(m[5]?'/'+m[5]:'');}
- if(!card.myp&&!m&&!/^(magic|pokemon|swunlimited|riftbound)_/.test(num))return null;
+ if(!card.myp&&!m&&!/^(magic|pokemon|swunlimited|riftbound|onepiece|one|lorcana)_/.test(num))return null;
  if(!game||!lang||!/^[a-z0-9]{2,10}$/.test(set))return null;
  const prefix=(game==='star-wars-unlimited'?'swunlimited':game)+'_'+set+'_';
  if(num.startsWith(prefix))num=num.slice(prefix.length);
+ if(game==='onepiece'){set=set.replace('-','');num=num.replace(/^one(?:piece)?_/,'').replace(new RegExp('^'+set+'_'),'').replace(/_/g,'-');if(!/^(?:op|st|eb|prb)[0-9]{2}-[0-9]{3}$/.test(num)||!num.startsWith(set+'-')||lang!=='en'||!/^normal$/i.test(card.myp?.printing||''))return null;return {game,set,num,lang,total:''};}
+ if(game==='lorcana'){if(!/^0?[1-9][0-9]?$/.test(set)||lang!=='en'||!/^normal$/i.test(card.myp?.printing||''))return null;const v=num.match(/^([0-9]{1,4})$/);if(!v)return null;return {game,set,num:v[1],lang,total:''};}
  if(game==='riftbound'){const m=num.match(/^([a-z0-9]{2,8})-([0-9]{1,4}[a-z]?)[\/-]([0-9]{1,4})(?:-([a-z0-9]{1,12}))?$/);if(!m||m[1]!==set||lang!=='en')return null;return {game,set,num:m[2]+'-'+m[3]+(m[4]?'-'+m[4]:''),lang,total:''};}
  const n=num.match(/^([a-z0-9]{1,12})(?:\/([0-9]{1,4}))?$/);if(!n)return null;
  num=n[1];total=n[2]||'';
