@@ -62,7 +62,7 @@ function mypClean(v){return v&&Number.isSafeInteger(Number(v.id))&&Number(v.id)>
 function brl(c){return c.priceBrl!=null?c.priceBrl:c.myp?.min!=null?c.myp.min:c.priceUsd!=null&&fx?c.priceUsd*fx:null;}
 const mypCredit='<a href="https://mypcards.com" target="_blank" rel="noopener noreferrer">Dados: MYP Cards</a>';
 function mypId(input){const value=String(input??'').trim();if(/^\d+$/.test(value))return mypClean({id:value})?.id??null;try{const u=new URL(value);if(u.protocol!=='https:'||!['mypcards.com','www.mypcards.com'].includes(u.hostname)||u.username||u.password||u.port)return null;const match=u.pathname.match(/^\/magic\/produto\/(\d+)(?:\/[^/]+)?\/?$/);return match?mypClean({id:match[1]})?.id??null:null;}catch{return null;}}
-function mypPanel(c){if(c.demo||c.game!=='Magic: The Gathering')return '';const m=c.myp;return `<section class="detail-field" style="margin:12px 0"><strong>Mercado brasileiro</strong><p>${m?`ID ${m.id} · ${m.min!=null?'Cotação API: '+esc(price(m.min)):'Vínculo salvo — cotação visual pelo widget'}`:'Nenhuma impressão vinculada.'}</p><small>O widget é apenas informativo. O valor do fichário usa preço manual, cotação API ou referência internacional, nessa ordem.</small><p>${mypCredit}</p>${m?`<div id="mypWidget"></div><p><a href="https://mypcards.com/magic/produto/${m.id}" target="_blank" rel="noopener noreferrer">Ver impressão no marketplace</a></p>`:''}<div style="display:flex;flex-wrap:wrap;gap:6px"><button class="button button-ghost" id="mypLookup">Consultar API</button><button class="button button-ghost" id="mypManual">${m?'Editar vínculo':'Vincular ID ou URL'}</button>${m?`<button class="button button-ghost" id="mypClear">Desvincular</button><button class="button button-ghost" id="mypShowWidget">Recarregar widget</button>`:''}</div><p><a href="https://mypcards.com" target="_blank" rel="noopener noreferrer">Pesquisar no MYP Cards</a></p><div id="mypResults" aria-live="polite"></div></section>`;}
+function mypPanel(c){if(c.demo||c.game!=='Magic: The Gathering')return '';const m=c.myp;return `<section class="detail-field" style="margin:12px 0"><strong>Mercado brasileiro</strong><p>${m?`ID ${m.id} · ${m.min!=null?'Cotação API: '+esc(price(m.min)):'Vínculo salvo — cotação visual pelo widget'}`:'Nenhuma impressão vinculada.'}</p><small>O widget é apenas informativo. O valor do fichário usa preço manual, cotação API ou referência internacional, nessa ordem.</small><p>${mypCredit}</p>${m?`<div id="mypWidget"></div><p><a href="https://mypcards.com/magic/produto/${m.id}" target="_blank" rel="noopener noreferrer">Ver impressão no marketplace</a></p>`:''}<div style="display:flex;flex-wrap:wrap;gap:6px"><button class="button button-ghost" id="mypLookup">Consultar API</button><button class="button button-ghost" id="mypManual">${m?'Editar vínculo':'Vincular ID ou URL'}</button>${m?`<button class="button button-ghost" id="mypClear">Desvincular</button><button class="button button-ghost" id="mypShowWidget">Abrir widget (opcional)</button>`:''}</div><p><a href="https://mypcards.com" target="_blank" rel="noopener noreferrer">Pesquisar no MYP Cards</a></p><div id="mypResults" aria-live="polite"></div></section>`;}
 function mypManual(){if(denyWrite())return;const c=activeBinder().slots[activeDetailSlot];if(!c)return;const input=prompt('Cole o ID ou a URL HTTPS do produto Magic no MYP Cards.',c.myp?String(c.myp.id):'');if(input===null)return;const id=mypId(input);if(!id){alert('ID ou URL de produto Magic inválido.');return;}if(!confirm(`Confirme no marketplace se o ID ${id} corresponde a ${c.name} — ${c.setName} — nº ${c.collectorNumber}. O vínculo é manual e não altera o preço. Continuar?`))return;const old=c.myp;c.myp=old?.id===id?old:mypClean({id,min:null,avg:null,checkedAt:''});if(!persist()){c.myp=old;return;}render();renderDetails();}
 let mypBusy=false;
 async function mypLookup(){if(denyWrite()||mypBusy)return;const c=activeBinder().slots[activeDetailSlot], out=$('mypResults');if(!c||!out)return;mypBusy=true;out.textContent='Consultando…';try{const r=await fetch('/api/mypcards?q='+encodeURIComponent(c.name),{signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Consulta indisponível');if(!Array.isArray(d.cards))throw Error('Resposta inválida');if(activeBinder().slots[activeDetailSlot]!==c||!$('detailsDialog').open)return;out.textContent='Confirme a impressão correta (edição e número).';for(const item of d.cards){const m=mypClean({id:item.internal_code,min:item.min_price,avg:item.avg_price,checkedAt:d.checkedAt});if(!m)continue;const b=document.createElement('button');b.className='button button-ghost';b.style.display='block';b.textContent=[item.name_en||item.name_pt,item.edition_en||item.edition_pt,item.edition_code,item.card_code,price(m.min)].filter(Boolean).join(' · ');b.onclick=()=>{if(denyWrite()||activeBinder().slots[activeDetailSlot]!==c)return;if(!window.confirm('Vincular esta impressão? A cotação não distingue conservação, idioma ou foil.'))return;const old=c.myp;c.myp=m;if(!persist()){c.myp=old;return;}render();renderDetails();};out.appendChild(b);if(Array.isArray(item.prices)){const details=document.createElement('small');details.style.display='block';details.textContent=item.prices.map(p=>[p.language,p.printing,price(mypNumber(p.min_price))].filter(Boolean).join(' · ')).join(' | ');out.appendChild(details);}}if(!d.cards.length)out.textContent='Nenhuma carta encontrada.';}catch(e){out.textContent='Consulta automática indisponível. O widget e o vínculo manual continuam disponíveis. '+(e.message.includes('HTTP')?e.message:'Tente novamente mais tarde.');}finally{mypBusy=false;}}
@@ -206,7 +206,7 @@ function askDeletePage(){if(denyWrite()||animating)return;const b=activeBinder()
 function showModal(id){hidePreview();$(id).showModal();}
 function closeModal(id){const d=$(id);if(d.open)d.close();}
 function chooseSlot(index){const b=activeBinder();if(animating || index<0||index>=b.slots.length)return;if(b.slots[index]){activeDetailSlot=index;detailBack=false;renderDetails();showModal('detailsDialog');}else openAdd(index);}
-function openAdd(slot=null){if(denyWrite())return;resetMypCatalog();targetSlot=slot;switchTab('search');$('searchInput').value='';searchResults=[];$('searchResults').innerHTML=emptySearch('Encontre a edição certa','Digite pelo menos 3 caracteres. Você poderá escolher a coleção e a impressão exatas.');$('manualForm').reset();resetArt('manual');$('addTargetHint').textContent=slot===null?'A carta será colocada no próximo espaço livre.':`Adicionar no espaço ${String(slot+1).padStart(3,'0')}.`;showModal('addDialog');setTimeout(()=>$('searchInput').focus(),40);}
+function openAdd(slot=null){if(denyWrite())return;resetMypCatalog();targetSlot=slot;switchTab('search');$('searchInput').value='';searchResults=[];$('searchResults').innerHTML=emptySearch('Encontre a edição certa','Digite o nome e pressione Enter ou Buscar na MYP Cards.');$('manualForm').reset();resetArt('manual');$('addTargetHint').textContent=slot===null?'A carta será colocada no próximo espaço livre.':`Adicionar no espaço ${String(slot+1).padStart(3,'0')}.`;showModal('addDialog');setTimeout(()=>$('searchInput').focus(),40);}
 function switchTab(tab){const search=tab==='search';$('searchTab').classList.toggle('active',search);$('manualTab').classList.toggle('active',!search);$('searchTab').setAttribute('aria-selected',String(search));$('manualTab').setAttribute('aria-selected',String(!search));$('searchPanel').classList.toggle('is-hidden',!search);$('manualForm').classList.toggle('is-hidden',search);}
 function emptySearch(title,desc){return `<div class="search-empty">${svg('sparkles')}<strong>${esc(title)}</strong><p>${esc(desc)}</p></div>`;}
 function normalizeScryfall(card){
@@ -217,8 +217,8 @@ function normalizeScryfall(card){
 }
 function catalogLanguage(code){return ({pt:'Português',en:'Inglês',ja:'Japonês',es:'Espanhol',fr:'Francês',de:'Alemão',it:'Italiano',ko:'Coreano',zh:'Chinês',th:'Tailandês',id:'Indonésio',ru:'Russo',zhs:'Chinês simplificado',zht:'Chinês tradicional'})[code]||code||'Não informado';}
 function filteredResults(rows,set,num,lang){const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();const language=c=>c.normalized?.language||catalogLanguage(c.lang);const wanted=lang==='unknown'?'Não informado':catalogLanguage(lang);return rows.map((c,i)=>({c,i})).filter(({c})=>(!set||norm(c.set_name+' '+(c.set||c.normalized?.setCode||'')).includes(norm(set)))&&(!num||norm(c.collector_number).includes(norm(num)))&&(!lang||language(c)===wanted)).sort((a,b)=>{const rank=c=>language(c)==='Português'?0:language(c)==='Inglês'?1:2;return rank(a.c)-rank(b.c);});}
-let mypCatalogActive=false,mypCatalogPrevious=[];
-function resetMypCatalog(){mypCatalogActive=false;mypCatalogPrevious=[];const b=$('mypCatalogSearch');if(b){b.hidden=!Object.hasOwn(mypGames(),$('catalogGame').value);b.textContent='Buscar na MYP Cards (nome exato)';b.disabled=false;}$('mypCatalogNote')&&($('mypCatalogNote').textContent='');const diag=$('mypArtDiagnostics');if(diag){diag.hidden=true;diag.textContent='';}}
+let mypCatalogActive=false,mypCatalogPrevious=[],catalogMode='myp';
+function resetMypCatalog(){mypCatalogActive=false;mypCatalogPrevious=[];catalogMode='myp';const b=$('mypCatalogSearch'),alt=$('conventionalCatalogSearch'),game=$('catalogGame').value;if(b){b.hidden=!Object.hasOwn(mypGames(),game);b.textContent='Buscar na MYP Cards';b.disabled=false;}if(alt){alt.hidden=game==='weiss'||game==='other';alt.disabled=false;}$('mypCatalogNote')&&($('mypCatalogNote').textContent='');const diag=$('mypArtDiagnostics');if(diag){diag.hidden=true;diag.textContent='';}}
 // Supplemental art never changes the MYP product identity, language, finish or price.
 function mypSupplementalArt(item,game,previous=[],language=''){
  const urls=[],set=mypNorm(item.edition_code),names=new Set([mypNorm(item.name_en),mypNorm(item.name_pt)].filter(Boolean));
@@ -408,17 +408,17 @@ async function selectMypResult(node,result){
 }
 async function searchMypCatalog(){
  const game=$('catalogGame').value,query=$('searchInput').value.trim(),button=$('mypCatalogSearch'),note=$('mypCatalogNote');
- if(mypCatalogActive){searchAbort?.abort();searchResults=mypCatalogPrevious;resetMypCatalog();renderSearchResults();if(!searchResults.length)searchDebounced(query);return;}
+ if(button.disabled)return;
  if(!Object.hasOwn(mypGames(),game)||query.length<3||query.length>120){note.textContent='Informe o nome exato da carta (3 a 120 caracteres).';return;}
  clearTimeout(searchTimer);searchAbort?.abort();const controller=new AbortController();searchAbort=controller;
- mypCatalogPrevious=searchResults.slice();button.disabled=true;note.textContent='Consultando a MYP Cards…';
+ if(!mypCatalogActive&&catalogMode==='conventional')mypCatalogPrevious=searchResults.slice();catalogMode='myp';mypCatalogActive=false;searchResults=[];updateMypArtDiagnostics();button.disabled=true;note.textContent='Consultando a API da MYP Cards…';$('searchResults').innerHTML=emptySearch('Pesquisando cartas…','Consultando a API da MYP Cards.');
  try{
   const r=await fetch('/api/mypcards?'+new URLSearchParams({game,q:query,catalog:'1'}),{signal:controller.signal});const d=await r.json();
   if(controller.signal.aborted||!$('addDialog').open||$('catalogGame').value!==game||$('searchInput').value.trim()!==query)return;
   if(!r.ok||!Array.isArray(d.cards))throw Error(d.error||'Consulta indisponível.');
   const rows=mypCatalogRows(d.cards,game,d.checkedAt,mypCatalogPrevious);
-  if(!rows.length){note.textContent=d.cards.length?'Nenhum resultado MYP com variante e idioma reconhecidos. O catálogo anterior continua disponível.':'A MYP Cards não encontrou cartas com esse nome. Use a busca do catálogo convencional.';return;}
-  mypCatalogActive=true;searchResults=rows;button.textContent='Voltar ao catálogo anterior';note.textContent='Dados: MYP Cards · Menor preço NM quando disponível; sem cotação detalhada, preço, idioma e acabamento não confirmados.';renderSearchResults();
+  if(!rows.length){note.textContent=d.cards.length?'Nenhum resultado MYP com variante e idioma reconhecidos.':'A API da MYP não encontrou cartas com esse nome.';$('searchResults').innerHTML=emptySearch('Nenhuma impressão encontrada','Use o catálogo alternativo, se disponível, ou o cadastro manual.');return;}
+  mypCatalogActive=true;searchResults=rows;button.textContent='Buscar na MYP Cards';note.textContent='API: MYP Cards · Menor preço NM quando disponível; sem cotação detalhada, preço, idioma e acabamento não confirmados.';renderSearchResults();
   if(game==='pokemon'&&rows.some(row=>row.normalized.language==='Japonês'&&!row.preferredArt&&!corpusSeed(row.artIdentity))){
    try{
     const [sets,cards]=await loadCorpusArt();
@@ -436,7 +436,7 @@ async function searchMypCatalog(){
     if(changed)renderSearchResults();
    }catch{/* Optional free source must never break the main MYP search. */}
   }
- }catch(e){if(!controller.signal.aborted)note.textContent=(e.message||'MYP Cards indisponível.')+' O catálogo anterior continua disponível.';}
+ }catch(e){if(!controller.signal.aborted){note.textContent=e.message||'API da MYP Cards indisponível.';$('searchResults').innerHTML=emptySearch('Busca MYP indisponível','Use o catálogo alternativo, se disponível, ou tente novamente mais tarde.');}}
  finally{if(searchAbort===controller)button.disabled=false;}
 }
 function regularResultArt(row){
@@ -465,9 +465,11 @@ function searchDebounced(query){
   clearTimeout(searchTimer);searchAbort?.abort();searchResults=[];
   const q=query.trim();
   if(q.length<3){$('searchResults').innerHTML=emptySearch('Encontre a edição certa','Digite pelo menos 3 caracteres para buscar.');return;}
-  $('searchResults').innerHTML=emptySearch('Pesquisando cartas...','Consultando o catálogo selecionado.');
-  searchTimer=setTimeout(()=>performSearch(q),800);
+  if(!Object.hasOwn(mypGames(),$('catalogGame').value)){$('searchResults').innerHTML=emptySearch('Cadastro manual','Este TCG não possui catálogo automático conectado.');return;}
+  $('searchResults').innerHTML=emptySearch('Pesquisar pela API','Pressione Enter ou clique em Buscar na MYP Cards. O catálogo alternativo é opcional.');
 }
+function searchPrimary(){if(Object.hasOwn(mypGames(),$('catalogGame').value))return searchMypCatalog();}
+function searchConventional(){const game=$('catalogGame').value,q=$('searchInput').value.trim();if(q.length<3||q.length>120||game==='weiss'||game==='other')return;clearTimeout(searchTimer);searchAbort?.abort();resetMypCatalog();catalogMode='conventional';searchResults=[];$('mypCatalogNote').textContent='Catálogo alternativo · preços podem não estar disponíveis.';$('searchResults').innerHTML=emptySearch('Pesquisando cartas…','Consultando o catálogo alternativo.');return performSearch(q);}
 async function performSearch(query){
   if(!$('addDialog').open||$('searchInput').value.trim()!==query)return;
   const controller=new AbortController();
@@ -493,7 +495,7 @@ async function performSearch(query){
     if(controller.signal.aborted||$('searchInput').value.trim()!==query)return;
     searchResults=Array.isArray(data.data)?data.data.slice(0,100):[];
     renderSearchResults();
-  } catch(err){if(controller.signal.aborted||err.name==='AbortError')return;$('searchResults').innerHTML=emptySearch('Busca indisponível',(err.message||'Verifique a conexão.')+(Object.hasOwn(mypGames(),$('catalogGame').value)?' Experimente Buscar na MYP Cards (nome exato) ou Cadastro manual.':' Use o cadastro manual.'));}
+  } catch(err){if(controller.signal.aborted||err.name==='AbortError')return;$('searchResults').innerHTML=emptySearch('Busca indisponível',(err.message||'Verifique a conexão.')+(Object.hasOwn(mypGames(),$('catalogGame').value)?' Experimente Buscar na MYP Cards ou Cadastro manual.':' Use o cadastro manual.'));}
 }
 function slotToFill(){
   const b=activeBinder();
@@ -525,7 +527,7 @@ function renderDetails(){
   const urls=detailBack?[safeUrl(card.imageBack)].filter(Boolean):displayArt(card),img=urls[0]||'';
   const fields=[['TCG',card.game],['Coleção',card.setName],['Número',card.collectorNumber],['Raridade',card.rarity],['Estado de Conservação',card.condition],['Idioma',card.language],['Acabamento',card.myp?.printing||(card.foil?'Foil':'Normal')],['Espaço no fichário',String(activeDetailSlot+1).padStart(3,'0')]];
   $('detailsContent').innerHTML=`<div class="details-layout"><div class="details-art">${img?`<img src="${esc(img)}"${artNext(urls)}${!detailBack&&!safeUrl(card.imageLarge)&&!safeUrl(card.imageSmall)?' data-art-recovered="1"':''} alt="${esc(card.name)}">`:''}<div class="card-fallback ${img?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6552a0')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Prévia ilustrativa':card.game)}</span></div></div><div class="details-data"><div class="details-data-top"><div><div class="modal-eyebrow">FICHA DA CARTA</div><h2 id="detailsDialogTitle">${esc(card.name)}</h2><p class="details-sub">${esc(card.setName||'Sem coleção')}</p></div><button class="close-button" data-close="detailsDialog" aria-label="Fechar">${svg('x')}</button></div><div class="detail-price"><small>${card.priceBrl!=null?'PREÇO INFORMADO · BRL':card.myp?.min!=null?'MYP CARDS · BRL':'REFERÊNCIA CONVERTIDA · BRL'}</small><strong>${esc(card.demo?'Demonstração':price(brl(card)))}</strong></div>${acquisitionPanel(card)}${mypPanel(card)}<div class="detail-grid">${fields.map(([label,value])=>`<div class="detail-field"><small>${esc(label)}</small><strong${label==='Espaço no fichário'?' id="detailSlotNumber"':''}>${esc(value||'Não informado')}</strong></div>`).join('')}</div><div class="detail-actions"><button class="button button-primary" id="editCardButton">${svg('pencil')} Editar</button>${card.imageBack?`<button class="button button-ghost" id="flipCardFace">${svg('refresh-cw')} Virar</button>`:''}<button class="button button-danger" id="removeCardButton">${svg('trash')} Remover</button></div>${card.demo?'':`<div class="detail-field"><small>Imagem na ficha</small><strong id="detailArtStatus" role="status">${esc(initialDetailArtStatus(card,urls,detailBack))}</strong></div>`}<div class="details-source">${source}</div></div></div>`;
-  if(card.myp&&!card.demo&&card.game==='Magic: The Gathering')mypWidget(card);
+  // Marketplace widget is optional: mounted only when requested.
 }
 function startEdit(){if(denyWrite())return;const c=activeBinder().slots[activeDetailSlot];if(!c)return;const f=$('editForm');for(const name of ['name','setName','collectorNumber','rarity','priceBrl','acquisitionBrl','condition','language','imageLarge']){const node=f.elements.namedItem(name);if(node)node.value=(name==='condition'?({'Lightly Played (LP)':'Slightly Played (SP)','Damaged':'Damaged (DMG)'}[c[name]]||c[name]):c[name])??'';}f.elements.namedItem('foil').checked=!!c.foil;resetArt('edit',c);f.elements.namedItem('imageLarge').value='';closeModal('detailsDialog');showModal('editDialog');}
 function openBinder(mode){
@@ -672,8 +674,10 @@ function setupEvents(){
   $('searchTab').addEventListener('click',()=>switchTab('search'));
   $('manualTab').addEventListener('click',()=>switchTab('manual'));
   for(const id of ['filterSet','filterNumber'])$(id).addEventListener('input',renderSearchResults);
-  $('filterLanguage').addEventListener('change',()=>mypCatalogActive?renderSearchResults():searchDebounced($('searchInput').value));
-  $('mypCatalogSearch').addEventListener('click',searchMypCatalog);
+  $('filterLanguage').addEventListener('change',()=>catalogMode==='conventional'&&searchResults.length?searchConventional():renderSearchResults());
+  $('mypCatalogSearch').addEventListener('click',searchPrimary);
+  $('conventionalCatalogSearch').addEventListener('click',searchConventional);
+  $('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchPrimary();}});
   $('catalogGame').addEventListener('change',()=>searchDebounced($('searchInput').value));
   $('searchInput').addEventListener('input',e=>searchDebounced(e.target.value));
   $('searchResults').addEventListener('error',handleMypResultImageError,true);

@@ -11,3 +11,5 @@ const card={name:'Pikachu',game:'Pokémon',setCode:'151C',collectorNumber:'pokem
 const before=JSON.stringify(card);assert.equal(a.display(card)[0],'https://img.cardcorpus.com/s1/480/'+hash+'.avif');assert.equal(JSON.stringify(card),before);for(const c of [{...card,language:'Japonês'},{...card,myp:{...card.myp,printing:'Promo'}},{...card,collectorNumber:'pokemon_151c_026/151'},{...card,originalArt:{small:'',large:''}}])assert.deepEqual(a.missing(c),[]);
 assert.equal(a.display({...card,imageLarge:myp('tef','164',162)})[0],myp('tef','164',162));
 console.log('PASS: exact-set candidates, same image variants, no private relay, strict identity and no collection mutation.');
+
+const brash='https://img.mypcards.com/img/1/2166/magic_dsc_0161/magic_dsc_0161_en.jpg';assert.equal(a.alternates(brash)[0],'https://tcgplayer-cdn.tcgplayer.com/product/578961_in_1000x1000.jpg');assert.deepEqual(a.alternates(brash.replace('_en.jpg','_pt.jpg')),[]);assert.deepEqual(a.alternates(brash.replaceAll('0161','0162')),[]);

@@ -11,6 +11,8 @@ const dex=/^https:\/\/assets\.tcgdex\.net\/([a-z-]+\/[A-Za-z0-9_-]+\/[A-Za-z0-9_
 const corpus=/^https:\/\/img\.cardcorpus\.com\/s1\/(240|480|960)\/([a-f0-9]{32})\.avif$/;
 function alternates(value){
  const v=clean(value);if(!v)return [];
+ // Exact DSC 161 English printing, independently verified TCGplayer product 578961.
+ if(v==='https://img.mypcards.com/img/1/2166/magic_dsc_0161/magic_dsc_0161_en.jpg')return ['https://tcgplayer-cdn.tcgplayer.com/product/578961_in_1000x1000.jpg','https://product-images.tcgplayer.com/fit-in/437x437/578961.jpg'];
  const m=standardMyp.exec(v);
  if(m){const set=sets[m[2]],n=Number(m[3]);if(set&&Number(m[4])===set[1]&&n>0&&n<=set[2])return ['https://assets.tcgdex.net/en/sv/'+set[0]+'/'+String(n).padStart(3,'0')+'/high.webp'];return [];}
  const d=dex.exec(v);

@@ -58,7 +58,8 @@ with sync_playwright() as p:
                 assert page.locator('#mypLookup').evaluate('e=>e.getBoundingClientRect().height>=42')
                 assert page.locator('#mypLookup').evaluate('e=>parseFloat(getComputedStyle(e.parentElement).gap)>=10')
             if kind=='linked':
-                f=page.locator('#mypWidget iframe');assert f.count()==1
+                f=page.locator('#mypWidget iframe');assert f.count()==0
+                page.locator('#mypShowWidget').click();assert f.count()==1
                 assert 'cardfolio-myp-widget.vercel.app' in f.get_attribute('src')
                 assert f.get_attribute('sandbox')=='allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'
                 assert page.locator('#mypWidget').evaluate('e=>parseFloat(getComputedStyle(e).gap)>=10')
