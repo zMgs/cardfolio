@@ -31,7 +31,7 @@ with sync_playwright() as p:
         else:r.abort()
     page.route('**/*',route)
     page.goto(origin+'/')
-    page.evaluate(loader+'\nwindow.loadTexture=cardArt;')
+    page.evaluate('()=>{'+loader+'\nwindow.loadTexture=cardArt;return true;}')
     result=page.evaluate("""async original=>{
         const card={imageSmall:original,imageLarge:original};
         const [a,b]=await Promise.all([loadTexture(card),loadTexture(card)]);
