@@ -193,7 +193,7 @@ function askDeletePage(){if(denyWrite()||animating)return;const b=activeBinder()
 function showModal(id){hidePreview();$(id).showModal();}
 function closeModal(id){const d=$(id);if(d.open)d.close();}
 function chooseSlot(index){const b=activeBinder();if(animating || index<0||index>=b.slots.length)return;if(b.slots[index]){activeDetailSlot=index;detailBack=false;renderDetails();showModal('detailsDialog');}else openAdd(index);}
-function openAdd(slot=null){if(denyWrite())return;targetSlot=slot;switchTab('search');$('searchInput').value='';searchResults=[];$('searchResults').innerHTML=emptySearch('Encontre a edição certa','Digite pelo menos 3 caracteres. Você poderá escolher a coleção e a impressão exatas.');$('manualForm').reset();resetArt('manual');$('addTargetHint').textContent=slot===null?'A carta será colocada no próximo espaço livre.':`Adicionar no espaço ${String(slot+1).padStart(3,'0')}.`;showModal('addDialog');setTimeout(()=>$('searchInput').focus(),40);}
+function openAdd(slot=null){if(denyWrite())return;resetMypCatalog();targetSlot=slot;switchTab('search');$('searchInput').value='';searchResults=[];$('searchResults').innerHTML=emptySearch('Encontre a edição certa','Digite pelo menos 3 caracteres. Você poderá escolher a coleção e a impressão exatas.');$('manualForm').reset();resetArt('manual');$('addTargetHint').textContent=slot===null?'A carta será colocada no próximo espaço livre.':`Adicionar no espaço ${String(slot+1).padStart(3,'0')}.`;showModal('addDialog');setTimeout(()=>$('searchInput').focus(),40);}
 function switchTab(tab){const search=tab==='search';$('searchTab').classList.toggle('active',search);$('manualTab').classList.toggle('active',!search);$('searchTab').setAttribute('aria-selected',String(search));$('manualTab').setAttribute('aria-selected',String(!search));$('searchPanel').classList.toggle('is-hidden',!search);$('manualForm').classList.toggle('is-hidden',search);}
 function emptySearch(title,desc){return `<div class="search-empty">${svg('sparkles')}<strong>${esc(title)}</strong><p>${esc(desc)}</p></div>`;}
 function normalizeScryfall(card){
@@ -204,15 +204,98 @@ function normalizeScryfall(card){
 }
 function catalogLanguage(code){return ({pt:'Português',en:'Inglês',ja:'Japonês',es:'Espanhol',fr:'Francês',de:'Alemão',it:'Italiano',ko:'Coreano',ru:'Russo',zhs:'Chinês simplificado',zht:'Chinês tradicional'})[code]||code||'Não informado';}
 function filteredResults(rows,set,num,lang){const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();const language=c=>c.normalized?.language||catalogLanguage(c.lang);const wanted=lang==='unknown'?'Não informado':catalogLanguage(lang);return rows.map((c,i)=>({c,i})).filter(({c})=>(!set||norm(c.set_name+' '+(c.set||c.normalized?.setCode||'')).includes(norm(set)))&&(!num||norm(c.collector_number).includes(norm(num)))&&(!lang||language(c)===wanted)).sort((a,b)=>{const rank=c=>language(c)==='Português'?0:language(c)==='Inglês'?1:2;return rank(a.c)-rank(b.c);});}
+let mypCatalogActive=false,mypCatalogPrevious=[];
+function resetMypCatalog(){mypCatalogActive=false;mypCatalogPrevious=[];const b=$('mypCatalogSearch');if(b){b.hidden=!['magic','pokemon','onepiece'].includes($('catalogGame').value);b.textContent='Buscar na MYP Cards (nome exato)';b.disabled=false;}$('mypCatalogNote')&&($('mypCatalogNote').textContent='');}
+function mypCatalogRows(cards,game,checkedAt){
+ const names={magic:'Magic: The Gathering',pokemon:'Pokémon',onepiece:'One Piece'}, langs={Portuguese:'Português',English:'Inglês',Japanese:'Japonês',Spanish:'Espanhol',French:'Francês',German:'Alemão',Italian:'Italiano'};
+ const seen=new Set(),rows=[];
+ for(const item of cards){
+  if(!item||!Number.isSafeInteger(Number(item.internal_code))||Number(item.internal_code)<=0||!item.edition_code||!item.card_code)continue;
+  for(const p of Array.isArray(item.prices)?item.prices:[]){
+   if(!p||!langs[p.language]||!['Normal','Foil'].includes(p.printing))continue;
+   const name=(p.language==='Portuguese'?item.name_pt:item.name_en)||item.name_en||item.name_pt;
+   if(typeof name!=='string'||!name.trim())continue;
+   const id=JSON.stringify([Number(item.internal_code),p.language,p.printing]);if(seen.has(id))continue;seen.add(id);
+   const preferred=p.language==='Portuguese'?item.img_pt:p.language==='English'?item.img_en:'';
+   const imageCandidates=[...new Set([preferred,item.img_en,item.img_pt].filter(Boolean))];
+   const image=imageCandidates[0]||'';
+   const imageFallback=!!image&&!preferred;
+   const card=cleanCard({name,game:names[game],setName:(p.language==='Portuguese'?item.edition_pt:item.edition_en)||item.edition_en||item.edition_pt||item.edition_code,setCode:item.edition_code,collectorNumber:item.card_code,language:langs[p.language],foil:p.printing==='Foil',condition:'Não informada',imageSmall:image,imageLarge:image,myp:{id:item.internal_code,min:mypNumber(p.min_price),avg:null,checkedAt},recordedAt:new Date().toISOString()});
+   rows.push({name:card.name,set_name:card.setName,collector_number:card.collectorNumber,rarity:card.rarity,image_uris:{small:image||''},normalized:card,mypCatalog:true,printing:p.printing,imageFallback,imageCandidates,preferredArt:preferred||''});
+  }
+ }
+ return rows;
+}
+function setMypResultArt(row,url){
+ row.image_uris.small=row.normalized.imageSmall=row.normalized.imageLarge=url||'';
+ row.imageFallback=!!url&&url!==row.preferredArt;
+}
+function nextMypResultArt(row,url){
+ const i=row.imageCandidates.indexOf(url);
+ return i>=0?row.imageCandidates[i+1]||'':'';
+}
+function mypArtLabel(row){return row.imageFallback?' · Arte ilustrativa em outro idioma':row.image_uris.small?'':' · Arte indisponível';}
+function probeMypArt(url){
+ return new Promise(resolve=>{
+  if(!url)return resolve(false);
+  const img=new Image();let timer;const finish=ok=>{clearTimeout(timer);img.onload=img.onerror=null;resolve(ok);};
+  img.onload=()=>finish(img.naturalWidth>0);img.onerror=()=>finish(false);
+  timer=setTimeout(()=>finish(false),5000);img.src=url;
+ });
+}
+async function resolveMypResultArt(row,load=probeMypArt){
+ let url=row.image_uris.small;
+ while(url){if(await load(url))return url;url=nextMypResultArt(row,url);}
+ return '';
+}
+function handleMypResultImageError(e){
+ const img=e.target;if(img.tagName!=='IMG')return;
+ const node=img.closest('[data-result]');const row=node&&searchResults[Number(node.dataset.result)];
+ if(!row?.mypCatalog||!node.isConnected||img.getAttribute('src')!==row.image_uris.small)return;
+ const url=nextMypResultArt(row,row.image_uris.small);setMypResultArt(row,url);
+ const label=node.querySelector('.myp-art-status');if(label)label.textContent=mypArtLabel(row);
+ if(url)img.src=url;else img.parentElement.innerHTML=svg('layers');
+}
+async function selectMypResult(node,result){
+ if(node.disabled)return;
+ const slot=targetSlot,binder=activeBinder().id,results=searchResults,dialog=$('addDialog');
+ node.disabled=true;
+ try{
+  const img=node.querySelector('.result-img img');
+  const url=img?.complete&&img.naturalWidth>0&&img.getAttribute('src')===result.image_uris.small?result.image_uris.small:await resolveMypResultArt(result);
+  if(!dialog.open||!node.isConnected||searchResults!==results||targetSlot!==slot||activeBinder().id!==binder||!$('searchTab').classList.contains('active'))return;
+  setMypResultArt(result,url);
+  if(!url&&!window.confirm('A arte desta impressão está indisponível. Adicionar sem imagem?'))return;
+  if(result.imageFallback&&!window.confirm('A arte disponível é de outro idioma, da mesma impressão. Adicionar com essa imagem ilustrativa?'))return;
+  addCard(result.normalized);
+ }finally{node.disabled=false;}
+}
+async function searchMypCatalog(){
+ const game=$('catalogGame').value,query=$('searchInput').value.trim(),button=$('mypCatalogSearch'),note=$('mypCatalogNote');
+ if(mypCatalogActive){searchAbort?.abort();searchResults=mypCatalogPrevious;resetMypCatalog();renderSearchResults();if(!searchResults.length)searchDebounced(query);return;}
+ if(!['magic','pokemon','onepiece'].includes(game)||query.length<3||query.length>120){note.textContent='Informe o nome exato da carta (3 a 120 caracteres).';return;}
+ clearTimeout(searchTimer);searchAbort?.abort();const controller=new AbortController();searchAbort=controller;
+ mypCatalogPrevious=searchResults.slice();button.disabled=true;note.textContent='Consultando a MYP Cards…';
+ try{
+  const r=await fetch('/api/mypcards?'+new URLSearchParams({game,q:query,catalog:'1'}),{signal:controller.signal});const d=await r.json();
+  if(controller.signal.aborted||!$('addDialog').open||$('catalogGame').value!==game||$('searchInput').value.trim()!==query)return;
+  if(!r.ok||!Array.isArray(d.cards))throw Error(d.error||'Consulta indisponível.');
+  const rows=mypCatalogRows(d.cards,game,d.checkedAt);
+  if(!rows.length){note.textContent='Nenhuma variante Normal/Foil com idioma identificado. O catálogo anterior continua disponível.';return;}
+  mypCatalogActive=true;searchResults=rows;button.textContent='Voltar ao catálogo anterior';note.textContent='Dados: MYP Cards · Menor preço NM por idioma e acabamento. A imagem disponível será salva com a carta.';renderSearchResults();
+ }catch(e){if(!controller.signal.aborted)note.textContent='MYP Cards indisponível. O catálogo anterior continua disponível.';}
+ finally{if(searchAbort===controller)button.disabled=false;}
+}
 function renderSearchResults(){
   const visible=filteredResults(searchResults,$('filterSet').value,$('filterNumber').value,$('filterLanguage').value);
   if(!visible.length){$('searchResults').innerHTML=emptySearch('Nenhuma impressão encontrada','Tente pesquisar outro nome ou cadastrar a carta manualmente.');return;}
   $('searchResults').innerHTML=visible.map(({c,i})=>{
     const images=c.image_uris||c.card_faces?.[0]?.image_uris||{};
-    return `<button class="result-item" data-result="${i}"><span class="result-img">${safeUrl(images.small)?`<img src="${esc(safeUrl(images.small))}" alt="" loading="lazy">`:svg('layers')}</span><span class="result-info"><strong>${esc(c.name)}</strong><small>${esc(c.set_name||'Sem coleção')} · #${esc(c.collector_number||'—')} · ${esc((c.rarity||'').toUpperCase())} · ${esc(c.normalized?.language||catalogLanguage(c.lang))}</small></span><span class="result-price">${esc(price(brl({priceUsd:c.prices?.usd})))}</span></button>`;
+    return `<button class="result-item" data-result="${i}"><span class="result-img">${safeUrl(images.small)?`<img src="${esc(safeUrl(images.small))}" alt="" loading="lazy">`:svg('layers')}</span><span class="result-info"><strong>${esc(c.name)}</strong><small>${esc(c.set_name||'Sem coleção')} · #${esc(c.collector_number||'—')} · ${esc((c.rarity||'').toUpperCase())} · ${esc(c.normalized?.language||catalogLanguage(c.lang))}${c.mypCatalog?' · '+esc(c.printing)+' · MYP Cards'+'<span class="myp-art-status">'+esc(mypArtLabel(c))+'</span>':''}</small></span><span class="result-price">${esc(price(c.mypCatalog?brl(c.normalized):brl({priceUsd:c.prices?.usd})))}</span></button>`;
   }).join('');
 }
 function searchDebounced(query){
+  resetMypCatalog();
   clearTimeout(searchTimer);searchAbort?.abort();searchResults=[];
   const q=query.trim();
   if(q.length<3){$('searchResults').innerHTML=emptySearch('Encontre a edição certa','Digite pelo menos 3 caracteres para buscar.');return;}
@@ -263,14 +346,14 @@ function addCard(card){
 function showPreview(card,x,y){
   if(window.matchMedia('(max-width: 720px)').matches || [...document.querySelectorAll('dialog')].some(d=>d.open))return;
   const url=(safeUrl(card.imageLarge)||safeUrl(card.imageSmall));
-  $('hoverPreviewContent').innerHTML=`${url?`<img src="${esc(url)}" alt="${esc(card.name)}">`:''}<div class="card-fallback ${url?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6552a0')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Carta de exemplo':card.game)}</span></div><div class="hover-caption"><strong>${esc(card.name)}</strong><span>${esc(card.demo?'Exemplo':price(brl(card)))}</span>${card.myp?.min!=null&&card.priceBrl==null?mypCredit:''}</div>`;
+  $('hoverPreviewContent').innerHTML=`${url?`<img src="${esc(url)}" alt="${esc(card.name)}">`:''}<div class="card-fallback ${url?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6552a0')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Carta de exemplo':card.game)}</span></div><div class="hover-caption"><strong>${esc(card.name)}</strong><span>${esc(card.demo?'Exemplo':price(brl(card)))}</span>${(card.myp?.min!=null&&card.priceBrl==null)||/^https:\/\/img\.mypcards\.com\/img\//.test(url)?mypCredit:''}</div>`;
   $('hoverPreview').classList.add('visible');$('hoverPreview').setAttribute('aria-hidden','false');movePreview(x,y);
 }
 function movePreview(x,y){const node=$('hoverPreview');const w=240,h=385;node.style.left=`${Math.max(10,Math.min(window.innerWidth-w-10,x+24))}px`;node.style.top=`${Math.max(10,Math.min(window.innerHeight-h-10,y-80))}px`;}
 function hidePreview(){$('hoverPreview').classList.remove('visible');$('hoverPreview').setAttribute('aria-hidden','true');}
 function renderDetails(){
   const card=activeBinder().slots[activeDetailSlot];if(!card){closeModal('detailsDialog');return;}
-  const source=card.demo?'Exemplo ilustrativo. Não corresponde a uma impressão cadastrada.':card.scryfallUrl?`Dados da carta: <a href="${esc(card.scryfallUrl)}" target="_blank" rel="noopener noreferrer">Scryfall ${svg('external-link')}</a>`:'Cadastro criado manualmente.';
+  const source=!card.demo&&(card.myp||[card.imageSmall,card.imageLarge].some(v=>/^https:\/\/img\.mypcards\.com\/img\//.test(v||'')))?mypCredit:card.demo?'Exemplo ilustrativo. Não corresponde a uma impressão cadastrada.':card.scryfallUrl?`Dados da carta: <a href="${esc(card.scryfallUrl)}" target="_blank" rel="noopener noreferrer">Scryfall ${svg('external-link')}</a>`:'Cadastro criado manualmente.';
   const img=(detailBack?safeUrl(card.imageBack):(safeUrl(card.imageLarge)||safeUrl(card.imageSmall)));
   const fields=[['TCG',card.game],['Coleção',card.setName],['Número',card.collectorNumber],['Raridade',card.rarity],['Estado de Conservação',card.condition],['Idioma',card.language],['Acabamento',card.foil?'Foil':'Normal'],['Espaço no fichário',String(activeDetailSlot+1).padStart(3,'0')]];
   $('detailsContent').innerHTML=`<div class="details-layout"><div class="details-art">${img?`<img src="${esc(img)}" alt="${esc(card.name)}">`:''}<div class="card-fallback ${img?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6552a0')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Prévia ilustrativa':card.game)}</span></div></div><div class="details-data"><div class="details-data-top"><div><div class="modal-eyebrow">FICHA DA CARTA</div><h2 id="detailsDialogTitle">${esc(card.name)}</h2><p class="details-sub">${esc(card.setName||'Sem coleção')}</p></div><button class="close-button" data-close="detailsDialog" aria-label="Fechar">${svg('x')}</button></div><div class="detail-price"><small>${card.priceBrl!=null?'PREÇO INFORMADO · BRL':card.myp?.min!=null?'MYP CARDS · BRL':'REFERÊNCIA CONVERTIDA · BRL'}</small><strong>${esc(card.demo?'Demonstração':price(brl(card)))}</strong></div>${acquisitionPanel(card)}${mypPanel(card)}<div class="detail-grid">${fields.map(([label,value])=>`<div class="detail-field"><small>${esc(label)}</small><strong${label==='Espaço no fichário'?' id="detailSlotNumber"':''}>${esc(value||'Não informado')}</strong></div>`).join('')}</div><div class="detail-actions"><button class="button button-primary" id="editCardButton">${svg('pencil')} Editar</button>${card.imageBack?`<button class="button button-ghost" id="flipCardFace">${svg('refresh-cw')} Virar</button>`:''}<button class="button button-danger" id="removeCardButton">${svg('trash')} Remover</button></div><div class="details-source">${source}</div></div></div>`;
@@ -421,10 +504,12 @@ function setupEvents(){
   $('searchTab').addEventListener('click',()=>switchTab('search'));
   $('manualTab').addEventListener('click',()=>switchTab('manual'));
   for(const id of ['filterSet','filterNumber'])$(id).addEventListener('input',renderSearchResults);
-  $('filterLanguage').addEventListener('change',()=>searchDebounced($('searchInput').value));
+  $('filterLanguage').addEventListener('change',()=>mypCatalogActive?renderSearchResults():searchDebounced($('searchInput').value));
+  $('mypCatalogSearch').addEventListener('click',searchMypCatalog);
   $('catalogGame').addEventListener('change',()=>searchDebounced($('searchInput').value));
   $('searchInput').addEventListener('input',e=>searchDebounced(e.target.value));
-  $('searchResults').addEventListener('click',e=>{const node=e.target.closest('[data-result]');if(node&&searchResults[Number(node.dataset.result)])addCard(searchResults[Number(node.dataset.result)].normalized||normalizeScryfall(searchResults[Number(node.dataset.result)]));});
+  $('searchResults').addEventListener('error',handleMypResultImageError,true);
+  $('searchResults').addEventListener('click',e=>{const node=e.target.closest('[data-result]');const result=node&&searchResults[Number(node.dataset.result)];if(!result)return;if(result.mypCatalog){void selectMypResult(node,result);return;}addCard(result.normalized||normalizeScryfall(result));});
   for(const mode of ['manual','edit']){$(mode+'ArtFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;const form=$(mode+'Form'),submit=form.querySelector('button[type=submit]');if(submit)submit.disabled=true;try{setArtDraft(mode,await compressCardArt(file));form.elements.namedItem('imageLarge').value='';}catch(err){toast(err.message||'Imagem inválida.','error');}finally{if(submit)submit.disabled=false;}});}
  $('restoreArt').addEventListener('click',()=>{const c=activeBinder().slots[activeDetailSlot];if(!c?.originalArt){toast('Não há imagem original registrada.','error');return;}if(privateArt(c.originalArt.large,'cards')||privateArt(c.originalArt.small,'cards')){toast('Imagem original indisponível. Sincronize ou recupere o arquivo original antes de restaurar.','error');return;}setArtDraft('edit',c.originalArt.large||c.originalArt.small);artDraft.edit='restore';$('editForm').elements.namedItem('imageLarge').value='';});
  $('manualForm').addEventListener('submit',e=>{
@@ -452,6 +537,7 @@ function setupEvents(){
     const previous={...c};if(['name','setName','collectorNumber'].some(k=>String(next[k]||'').trim()!==c[k])){c.myp=null;c.setCode='';}for(const field of ['name','setName','collectorNumber','condition','language'])c[field]=String(next[field]||'').trim();
     c.priceBrl=next.priceBrl!==''&&next.priceBrl!==undefined?Number(next.priceBrl):null;
     c.acquisitionBrl=mypNumber(next.acquisitionBrl);
+    if(c.myp&&(c.language!==previous.language||data.has('foil')!==previous.foil))c.myp=null;
     c.foil=data.has('foil');
     if(next.imageLarge)applyCardArt(c,safeUrl(next.imageLarge));else if(artDraft.edit==='restore')applyCardArt(c,'',true);else if(artDraft.edit)applyCardArt(c,artDraft.edit);
     if(c.demo && (c.imageLarge||c.setName!=='Carta ilustrativa · Demonstração'||c.acquisitionBrl!=null||mypNumber(c.priceBrl)!=null))c.demo=false;

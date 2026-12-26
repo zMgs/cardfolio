@@ -1,9 +1,11 @@
 const {permit}=require('../server/catalog-budget');
+const {image:mypImage}=require('../server/myp-image');
 // Restricted image relay for catalogs that do not send CORS headers.
 // SBrauble: only public Pokemon and One Piece card-image directories.
 const hosts = new Set(['tcgplayer-cdn.tcgplayer.com','product-images.tcgplayer.com','images.apitcg.com','optcgapi.com','www.optcgapi.com','assets.tcgdex.net','images.ygoprodeck.com','images.ygoprodeck.com','cards.scryfall.io','world.digimoncard.com','digimoncard.io','images.digimoncard.io','api.lorcana-api.com','lorcana-api.com','cdn.lorcana-api.com','en.onepiece-cardgame.com','www.onepiece-cardgame.com','onepiece-cardgame.com']);
 function allowedImage(u,raw){
  if(u.protocol!=='https:'||u.port||u.username||u.password)return false;
+ if(u.hostname==='img.mypcards.com')return mypImage(raw)===raw&&u.href===raw;
  if(u.hostname==='repositorio.sbrauble.com')return raw.length<=512&&u.href===raw&&!u.search&&!u.hash&&/^\/arquivos\/in\/(?:pokemon_bkp\/cd|onepiece)\/[0-9]+\/[A-Za-z0-9_-]+\.(?:[Jj][Pp][Ee]?[Gg]|[Pp][Nn][Gg]|[Ww][Ee][Bb][Pp])$/.test(u.pathname);
  return hosts.has(u.hostname);
 }
