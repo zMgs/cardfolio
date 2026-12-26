@@ -217,13 +217,58 @@ function mypCatalogRows(cards,game,checkedAt){
    if(typeof name!=='string'||!name.trim())continue;
    const id=JSON.stringify([Number(item.internal_code),p.language,p.printing]);if(seen.has(id))continue;seen.add(id);
    const preferred=p.language==='Portuguese'?item.img_pt:p.language==='English'?item.img_en:'';
-   const image=preferred||item.img_en||item.img_pt||'';
+   const imageCandidates=[...new Set([preferred,item.img_en,item.img_pt].filter(Boolean))];
+   const image=imageCandidates[0]||'';
    const imageFallback=!!image&&!preferred;
    const card=cleanCard({name,game:names[game],setName:(p.language==='Portuguese'?item.edition_pt:item.edition_en)||item.edition_en||item.edition_pt||item.edition_code,setCode:item.edition_code,collectorNumber:item.card_code,language:langs[p.language],foil:p.printing==='Foil',condition:'Não informada',imageSmall:image,imageLarge:image,myp:{id:item.internal_code,min:mypNumber(p.min_price),avg:null,checkedAt},recordedAt:new Date().toISOString()});
-   rows.push({name:card.name,set_name:card.setName,collector_number:card.collectorNumber,rarity:card.rarity,image_uris:{small:image||''},normalized:card,mypCatalog:true,printing:p.printing,imageFallback});
+   rows.push({name:card.name,set_name:card.setName,collector_number:card.collectorNumber,rarity:card.rarity,image_uris:{small:image||''},normalized:card,mypCatalog:true,printing:p.printing,imageFallback,imageCandidates,preferredArt:preferred||''});
   }
  }
  return rows;
+}
+function setMypResultArt(row,url){
+ row.image_uris.small=row.normalized.imageSmall=row.normalized.imageLarge=url||'';
+ row.imageFallback=!!url&&url!==row.preferredArt;
+}
+function nextMypResultArt(row,url){
+ const i=row.imageCandidates.indexOf(url);
+ return i>=0?row.imageCandidates[i+1]||'':'';
+}
+function mypArtLabel(row){return row.imageFallback?' · Arte ilustrativa em outro idioma':row.image_uris.small?'':' · Arte indisponível';}
+function probeMypArt(url){
+ return new Promise(resolve=>{
+  if(!url)return resolve(false);
+  const img=new Image();let timer;const finish=ok=>{clearTimeout(timer);img.onload=img.onerror=null;resolve(ok);};
+  img.onload=()=>finish(img.naturalWidth>0);img.onerror=()=>finish(false);
+  timer=setTimeout(()=>finish(false),5000);img.src=url;
+ });
+}
+async function resolveMypResultArt(row,load=probeMypArt){
+ let url=row.image_uris.small;
+ while(url){if(await load(url))return url;url=nextMypResultArt(row,url);}
+ return '';
+}
+function handleMypResultImageError(e){
+ const img=e.target;if(img.tagName!=='IMG')return;
+ const node=img.closest('[data-result]');const row=node&&searchResults[Number(node.dataset.result)];
+ if(!row?.mypCatalog||!node.isConnected||img.getAttribute('src')!==row.image_uris.small)return;
+ const url=nextMypResultArt(row,row.image_uris.small);setMypResultArt(row,url);
+ const label=node.querySelector('.myp-art-status');if(label)label.textContent=mypArtLabel(row);
+ if(url)img.src=url;else img.parentElement.innerHTML=svg('layers');
+}
+async function selectMypResult(node,result){
+ if(node.disabled)return;
+ const slot=targetSlot,binder=activeBinder().id,results=searchResults,dialog=$('addDialog');
+ node.disabled=true;
+ try{
+  const img=node.querySelector('.result-img img');
+  const url=img?.complete&&img.naturalWidth>0&&img.getAttribute('src')===result.image_uris.small?result.image_uris.small:await resolveMypResultArt(result);
+  if(!dialog.open||!node.isConnected||searchResults!==results||targetSlot!==slot||activeBinder().id!==binder||!$('searchTab').classList.contains('active'))return;
+  setMypResultArt(result,url);
+  if(!url&&!window.confirm('A arte desta impressão está indisponível. Adicionar sem imagem?'))return;
+  if(result.imageFallback&&!window.confirm('A arte disponível é de outro idioma, da mesma impressão. Adicionar com essa imagem ilustrativa?'))return;
+  addCard(result.normalized);
+ }finally{node.disabled=false;}
 }
 async function searchMypCatalog(){
  const game=$('catalogGame').value,query=$('searchInput').value.trim(),button=$('mypCatalogSearch'),note=$('mypCatalogNote');
@@ -246,7 +291,7 @@ function renderSearchResults(){
   if(!visible.length){$('searchResults').innerHTML=emptySearch('Nenhuma impressão encontrada','Tente pesquisar outro nome ou cadastrar a carta manualmente.');return;}
   $('searchResults').innerHTML=visible.map(({c,i})=>{
     const images=c.image_uris||c.card_faces?.[0]?.image_uris||{};
-    return `<button class="result-item" data-result="${i}"><span class="result-img">${safeUrl(images.small)?`<img src="${esc(safeUrl(images.small))}" alt="" loading="lazy">`:svg('layers')}</span><span class="result-info"><strong>${esc(c.name)}</strong><small>${esc(c.set_name||'Sem coleção')} · #${esc(c.collector_number||'—')} · ${esc((c.rarity||'').toUpperCase())} · ${esc(c.normalized?.language||catalogLanguage(c.lang))}${c.mypCatalog?' · '+esc(c.printing)+' · MYP Cards'+(c.imageFallback?' · Arte ilustrativa em outro idioma':''):''}</small></span><span class="result-price">${esc(price(c.mypCatalog?brl(c.normalized):brl({priceUsd:c.prices?.usd})))}</span></button>`;
+    return `<button class="result-item" data-result="${i}"><span class="result-img">${safeUrl(images.small)?`<img src="${esc(safeUrl(images.small))}" alt="" loading="lazy">`:svg('layers')}</span><span class="result-info"><strong>${esc(c.name)}</strong><small>${esc(c.set_name||'Sem coleção')} · #${esc(c.collector_number||'—')} · ${esc((c.rarity||'').toUpperCase())} · ${esc(c.normalized?.language||catalogLanguage(c.lang))}${c.mypCatalog?' · '+esc(c.printing)+' · MYP Cards'+'<span class="myp-art-status">'+esc(mypArtLabel(c))+'</span>':''}</small></span><span class="result-price">${esc(price(c.mypCatalog?brl(c.normalized):brl({priceUsd:c.prices?.usd})))}</span></button>`;
   }).join('');
 }
 function searchDebounced(query){
@@ -463,7 +508,8 @@ function setupEvents(){
   $('mypCatalogSearch').addEventListener('click',searchMypCatalog);
   $('catalogGame').addEventListener('change',()=>searchDebounced($('searchInput').value));
   $('searchInput').addEventListener('input',e=>searchDebounced(e.target.value));
-  $('searchResults').addEventListener('click',e=>{const node=e.target.closest('[data-result]');if(node&&searchResults[Number(node.dataset.result)]){const result=searchResults[Number(node.dataset.result)];if(result.mypCatalog&&!result.normalized.imageLarge&&!window.confirm('A MYP Cards não disponibiliza arte para esta impressão. Adicionar sem imagem?'))return;if(result.mypCatalog&&result.imageFallback&&!window.confirm('A arte disponível é de outro idioma. Adicionar com essa imagem ilustrativa?'))return;addCard(result.normalized||normalizeScryfall(result));}});
+  $('searchResults').addEventListener('error',handleMypResultImageError,true);
+  $('searchResults').addEventListener('click',e=>{const node=e.target.closest('[data-result]');const result=node&&searchResults[Number(node.dataset.result)];if(!result)return;if(result.mypCatalog){void selectMypResult(node,result);return;}addCard(result.normalized||normalizeScryfall(result));});
   for(const mode of ['manual','edit']){$(mode+'ArtFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;const form=$(mode+'Form'),submit=form.querySelector('button[type=submit]');if(submit)submit.disabled=true;try{setArtDraft(mode,await compressCardArt(file));form.elements.namedItem('imageLarge').value='';}catch(err){toast(err.message||'Imagem inválida.','error');}finally{if(submit)submit.disabled=false;}});}
  $('restoreArt').addEventListener('click',()=>{const c=activeBinder().slots[activeDetailSlot];if(!c?.originalArt){toast('Não há imagem original registrada.','error');return;}if(privateArt(c.originalArt.large,'cards')||privateArt(c.originalArt.small,'cards')){toast('Imagem original indisponível. Sincronize ou recupere o arquivo original antes de restaurar.','error');return;}setArtDraft('edit',c.originalArt.large||c.originalArt.small);artDraft.edit='restore';$('editForm').elements.namedItem('imageLarge').value='';});
  $('manualForm').addEventListener('submit',e=>{
