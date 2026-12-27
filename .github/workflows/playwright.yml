@@ -1,7 +1,7 @@
 name: Playwright regression (offline fixtures)
 on:
   push:
-    branches: [feat/v10.3.1-myp-catalog]
+    branches: [feat/v10.3.1-myp-catalog, hotfix/v10.3.7.3-sharing-hover]
     paths:
       - '.github/workflows/playwright.yml'
       - 'tests/**'

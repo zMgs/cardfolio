@@ -518,14 +518,17 @@ function addCard(card){
   const b=activeBinder(),oldLength=b.slots.length,slot=slotToFill();if(slot<0){toast('Limite de espaços atingido.','error');return;}
   const previous=b.slots[slot];b.slots[slot]=card;if(!persist()){b.slots[slot]=previous;b.slots.length=oldLength;return;}spreadIndex=Math.floor(slot/perSpread(b));closeModal('addDialog');render();toast(`${card.name} adicionada ao fichário.`);
 }
-function showPreview(card,x,y){
+let hoverState=null;
+function showPreview(card,x,y,visibleSource=''){
   if(window.matchMedia('(max-width: 720px)').matches || [...document.querySelectorAll('dialog')].some(d=>d.open))return;
-  const urls=displayArt(card),url=urls[0]||'';
-  $('hoverPreviewContent').innerHTML=`${url||artIdentityAttr(card)?`<img${url?` src="${esc(url)}"`:' style="display:none"'}${artNext(urls)}${artIdentityAttr(card)} alt="${esc(card.name)}">`:''}<div class="card-fallback ${url?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6552a0')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Carta de exemplo':card.game)}</span></div><div class="hover-caption"><strong>${esc(card.name)}</strong><span>${esc(card.demo?'Exemplo':price(brl(card)))}</span>${(card.myp?.min!=null&&card.priceBrl==null)||/^https:\/\/img\.mypcards\.com\/img\//.test(url)?mypCredit:''}</div>`;
+  const confirmed=safeUrl(visibleSource),urls=confirmed?[confirmed]:displayArt(card),url=urls[0]||'',identity=confirmed?'':artIdentityAttr(card),key=JSON.stringify([urls,identity,card.name,card.language,brl(card)]);
+  if(hoverState?.card===card&&hoverState.key===key&&$('hoverPreview').classList.contains('visible')){movePreview(x,y);return;}
+  hoverState={card,key};
+  $('hoverPreviewContent').innerHTML=`${url||identity?`<img${url?` src="${esc(url)}"`:' style="display:none"'}${artNext(urls)}${identity} alt="${esc(card.name)}">`:''}<div class="card-fallback ${url?'is-hidden':''}" style="--card-tone:${esc(card.gradient||'#6552a0')}"><span class="fallback-title">${esc(card.name)}</span><span class="fallback-bottom">${esc(card.demo?'Carta de exemplo':card.game)}</span></div><div class="hover-caption"><strong>${esc(card.name)}</strong><span>${esc(card.demo?'Exemplo':price(brl(card)))}</span>${(card.myp?.min!=null&&card.priceBrl==null)||/^https:\/\/img\.mypcards\.com\/img\//.test(url)?mypCredit:''}</div>`;
   hydrateMissingArt($('hoverPreviewContent'));$('hoverPreview').classList.add('visible');$('hoverPreview').setAttribute('aria-hidden','false');movePreview(x,y);
 }
 function movePreview(x,y){const node=$('hoverPreview');const w=240,h=385;node.style.left=`${Math.max(10,Math.min(window.innerWidth-w-10,x+24))}px`;node.style.top=`${Math.max(10,Math.min(window.innerHeight-h-10,y-80))}px`;}
-function hidePreview(){$('hoverPreview').classList.remove('visible');$('hoverPreview').setAttribute('aria-hidden','true');}
+function hidePreview(){hoverState=null;$('hoverPreview').classList.remove('visible');$('hoverPreview').setAttribute('aria-hidden','true');}
 function renderDetails(){
   const card=activeBinder().slots[activeDetailSlot];if(!card){closeModal('detailsDialog');return;}
   const artSource=[card.imageSmall,card.imageLarge].map(supplementalArtSource).find(Boolean);
@@ -667,8 +670,8 @@ function setupEvents(){
   $('deleteBinderButton').addEventListener('click',()=>deleteBinder(activeBinder().id));
   $('pageDots').addEventListener('click',e=>{const dot=e.target.closest('[data-jump]');if(!dot||animating)return;spreadIndex=Number(dot.dataset.jump);render();});
   $('bookPerspective').addEventListener('click',e=>{const slot=e.target.closest('.pocket-slot');if(slot && !animating)chooseSlot(Number(slot.dataset.slot));});
-  $('bookPerspective').addEventListener('pointerover',e=>{const slot=e.target.closest('.pocket-slot.is-filled');if(!slot||slot.contains(e.relatedTarget))return;const c=activeBinder().slots[Number(slot.dataset.slot)];if(c)showPreview(c,e.clientX,e.clientY);});
-  $('bookPerspective').addEventListener('pointermove',e=>{if($('hoverPreview').classList.contains('visible'))movePreview(e.clientX,e.clientY);});
+  $('bookPerspective').addEventListener('pointerover',e=>{const slot=e.target.closest('.pocket-slot.is-filled');if(!slot||slot.contains(e.relatedTarget))return;const c=activeBinder().slots[Number(slot.dataset.slot)];if(c){const im=slot.querySelector('.card-mini img');showPreview(c,e.clientX,e.clientY,im?.complete&&im.naturalWidth>0?(im.currentSrc||im.src):'');}});
+  $('bookPerspective').addEventListener('pointermove',e=>{if(!$('hoverPreview').classList.contains('visible'))return;const slot=e.target.closest('.pocket-slot.is-filled');const c=slot&&activeBinder().slots[Number(slot.dataset.slot)],im=slot?.querySelector('.card-mini img');if(c&&im?.complete&&im.naturalWidth>0)showPreview(c,e.clientX,e.clientY,im.currentSrc||im.src);else movePreview(e.clientX,e.clientY);});
   $('bookPerspective').addEventListener('pointerout',e=>{const slot=e.target.closest('.pocket-slot.is-filled');if(slot && !slot.contains(e.relatedTarget))hidePreview();});
   $('bookPerspective').addEventListener('dragstart',e=>{const node=e.target.closest('.pocket-slot.is-filled');if(accountReadOnly){e.preventDefault();return;}if(!node||animating)return;e.dataTransfer.setData('text/plain',node.dataset.slot);e.dataTransfer.effectAllowed='move';hidePreview();});
   $('bookPerspective').addEventListener('dragover',e=>{const node=e.target.closest('.pocket-slot');if(!node)return;e.preventDefault();e.dataTransfer.dropEffect='move';node.classList.add('drag-over');});

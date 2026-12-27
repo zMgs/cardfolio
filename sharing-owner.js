@@ -16,8 +16,10 @@ export function manualCardSource(card){const v=card?.imageLarge||card?.imageSmal
 export async function cardSourceDigest(source){const bytes=Uint8Array.from(atob(source.split(',')[1]),c=>c.charCodeAt(0));return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');}
 export function sharingOwner({getClient,getSession,ready,canPublish,getRevision,getBinders,openAccount}){
  const $=id=>document.getElementById(id),dialog=$('shareDialog');
- let status=null,busy=false,epoch=0,owner=null,coverStatus=null,refreshBusy=false,lastRefresh=null,lastAttempt=0,cardStatus=null;
- const cardRpc=async(p_action,extra={})=>{const {data,error}=await getClient().rpc('cardfolio_card_preview_owner_v10',{p_action,...extra});if(error)throw error;if(!Array.isArray(data?.cards))throw Error('CARD_RESPONSE');return data;};
+ let status=null,busy=false,epoch=0,owner=null,coverStatus=null,refreshBusy=false,lastRefresh=null,lastAttempt=0,cardStatus=null,statusFailed=false;
+ // Only read operations have a deadline. Never automatically retry a write.
+ async function readRpc(name,args){const controller=new AbortController();let timer;try{const query=getClient().rpc(name,args);const pending=typeof query?.abortSignal==='function'?query.abortSignal(controller.signal):query;return await Promise.race([Promise.resolve(pending),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('SHARE_TIMEOUT'));},8000);})]);}finally{clearTimeout(timer);}}
+ const cardRpc=async(p_action,extra={})=>{const {data,error}=await (p_action==='status'?readRpc('cardfolio_card_preview_owner_v10',{p_action,...extra}):getClient().rpc('cardfolio_card_preview_owner_v10',{p_action,...extra}));if(error)throw error;if(!Array.isArray(data?.cards))throw Error('CARD_RESPONSE');return data;};
  const selectedCards=()=>getBinders().find(b=>b.id===$('shareBinder').value)?.slots?.filter(Boolean)||[];
  const publishedCards=()=>cardStatus?.cards?.filter(c=>c.binderId===$('shareBinder').value)||[];
  const selectedCard=()=>selectedCards().find(c=>c.id===$('shareCardSelect').value);
@@ -29,7 +31,7 @@ export function sharingOwner({getClient,getSession,ready,canPublish,getRevision,
   $('shareCardDisable').disabled=busy||!published.has(sel.value);$('shareCardDisableAll').disabled=busy||!published.size;
   $('shareCardStatus').textContent=!cardStatus?'Controle de imagens indisponível.':!current()?'Salve o compartilhamento do fichário primeiro.':!sel.options.length?'Nenhuma imagem de upload disponível. Imagens por URL externa não são publicadas por este controle.':published.has(sel.value)?'Imagem autorizada.':'Imagem privada até autorização.';
  }
- const coverRpc=async(p_action,extra={})=>{const {data,error}=await getClient().rpc('cardfolio_cover_owner_v10',{p_action,...extra});if(error)throw error;if(!Array.isArray(data?.covers))throw Error('COVER_RESPONSE');return data;};
+ const coverRpc=async(p_action,extra={})=>{const {data,error}=await (p_action==='status'?readRpc('cardfolio_cover_owner_v10',{p_action,...extra}):getClient().rpc('cardfolio_cover_owner_v10',{p_action,...extra}));if(error)throw error;if(!Array.isArray(data?.covers))throw Error('COVER_RESPONSE');return data;};
  const coverFor=()=>getBinders().find(b=>b.id===$('shareBinder').value)?.coverImage;
  const coverConsent=()=>coverStatus?.covers?.find(c=>c.binderId===$('shareBinder').value);
  const hasLocalCover=v=>typeof v==='string'&&v.startsWith('data:image/jpeg;base64,');
@@ -54,7 +56,8 @@ export function sharingOwner({getClient,getSession,ready,canPublish,getRevision,
  const current=()=>status?.shares?.find(x=>x.binderId===$('shareBinder').value);
  function render(){
   const s=current(),enabled=!!status?.enabled;
-  $('shareAvailability').textContent=enabled?'Compartilhamento disponível.':'Compartilhamento desativado pelo administrador.';
+  $('shareAvailability').textContent=status?.enabled===true?'Compartilhamento disponível.':status?.enabled===false?'Compartilhamento desativado pelo administrador.':statusFailed?'Não foi possível verificar o compartilhamento.':'Verificando disponibilidade do compartilhamento…';
+  $('shareRetry').hidden=!statusFailed;$('shareRetry').disabled=busy;
   $('shareProfileName').disabled=busy||!enabled;$('shareProfileOn').disabled=busy||!enabled;
   $('shareProfileOff').disabled=busy||!status?.profile;
   $('shareProfileLink').hidden=!enabled||!status?.profile;
@@ -75,19 +78,19 @@ export function sharingOwner({getClient,getSession,ready,canPublish,getRevision,
   if(busy||!ready()||!dialog.open)return;
   const id=getSession()?.user?.id,e=epoch;if(!id)return;
   if(['publish','rotate'].includes(action)&&!canPublish()){say('Aguarde a sincronização completa e tente novamente.');return;}
-  busy=true;render();say('Consultando…');
-  try{const {data,error}=await getClient().rpc('cardfolio_sharing_owner_v10',{p_action:action,...extra});if(error||!data||!Array.isArray(data.shares))throw Error();if(!same(id,e))return;
-   status=data;try{const cs=await coverRpc('status');if(!same(id,e))return;coverStatus=cs;}catch{coverStatus=null;}if(!same(id,e))return;try{const cs=await cardRpc('status');if(!same(id,e))return;cardStatus=cs;}catch{cardStatus=null;}if(!same(id,e))return;$('shareProfileName').value=status.profile?.name||'';populate();say(action==='status'?'':action==='revoke'||action==='profile_off'?'Acesso revogado. Cópias já feitas não podem ser apagadas.':'Alteração salva.');
-  }catch{if(same(id,e))say('Não foi possível concluir. Confira a conexão, a sincronização e a disponibilidade. Feche e reabra para atualizar.');}
+  busy=true;statusFailed=false;render();say('Consultando…');
+  try{const args={p_action:action,...extra};const {data,error}=await (action==='status'?readRpc('cardfolio_sharing_owner_v10',args):getClient().rpc('cardfolio_sharing_owner_v10',args));if(error||!data||typeof data.enabled!=='boolean'||!Array.isArray(data.shares))throw Error('SHARE_RESPONSE');if(!same(id,e))return;
+   status=data;render();const [covers,cards]=await Promise.allSettled([coverRpc('status'),cardRpc('status')]);if(!same(id,e))return;coverStatus=covers.status==='fulfilled'?covers.value:null;cardStatus=cards.status==='fulfilled'?cards.value:null;$('shareProfileName').value=status.profile?.name||'';populate();say(action==='status'?'':action==='revoke'||action==='profile_off'?'Acesso revogado. Cópias já feitas não podem ser apagadas.':'Alteração salva.');
+  }catch{if(same(id,e)){status=null;coverStatus=null;cardStatus=null;statusFailed=true;say(action==='status'?'Não foi possível consultar o servidor. Tente verificar novamente.':'Não foi possível confirmar a alteração. Verifique o estado antes de repetir a operação.');}}
   finally{if(same(id,e)){busy=false;render();}}
  }
- function open(preferred){if(!ready()){openAccount();return;}if(dialog.open)return;epoch++;owner=getSession()?.user?.id;status=null;coverStatus=null;cardStatus=null;busy=false;const bs=getBinders();$('shareBinder').replaceChildren(...bs.map(b=>{const o=document.createElement('option');o.value=b.id;o.textContent=b.name;return o;}));if(bs.some(b=>b.id===preferred))$('shareBinder').value=preferred;$('shareProfileName').value='';populate();dialog.showModal();void run('status');}
+ function open(preferred){if(!ready()){openAccount();return;}if(dialog.open)return;epoch++;owner=getSession()?.user?.id;status=null;coverStatus=null;cardStatus=null;statusFailed=false;busy=false;const bs=getBinders();$('shareBinder').replaceChildren(...bs.map(b=>{const o=document.createElement('option');o.value=b.id;o.textContent=b.name;return o;}));if(bs.some(b=>b.id===preferred))$('shareBinder').value=preferred;$('shareProfileName').value='';populate();dialog.showModal();void run('status');}
  $('shareButton').addEventListener('click',()=>open(window.cardfolio?.binder?.()?.id));
  $('shareProfileButton').addEventListener('click',()=>open(window.cardfolio?.binder?.()?.id));
  $('shareClose').onclick=()=>{if(!busy)dialog.close();};
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  dialog.addEventListener('close',()=>{epoch++;owner=null;status=null;coverStatus=null;cardStatus=null;busy=false;$('shareBinderURL').value='';$('shareProfileURL').value='';$('shareProfileName').value='';$('shareBinder').replaceChildren();say('');});
- $('shareBinder').onchange=populate;$('shareVisibility').onchange=render;
+ $('shareRetry').onclick=()=>void run('status');$('shareBinder').onchange=populate;$('shareVisibility').onchange=render;
  $('shareProfileOn').onclick=()=>{const name=$('shareProfileName').value.trim();if(!name){say('Informe um nome público.');return;}if(confirm('Publicar este nome no seu perfil público? Qualquer pessoa com o link poderá vê-lo.'))void run('profile_on',{p_name:name});};
  $('shareProfileOff').onclick=()=>{if(confirm('Desativar o perfil público e revogar todos os fichários listados nele? Links não listados continuarão ativos.'))void run('profile_off');};
  $('sharePublish').onclick=()=>{const visibility=$('shareVisibility').value,p_binder=$('shareBinder').value;if(!p_binder)return;if(visibility==='private'){if(confirm('Revogar o acesso a este fichário?'))void run('revoke',{p_binder});return;}if(visibility==='public'&&!status?.profile){say('Ative o perfil público primeiro.');return;}if(!confirm('Compartilhar a versão salva deste fichário, inclusive futuras alterações? Qualquer pessoa com o link poderá visualizar. Imagens originais privadas e custos não serão publicados. Você pode autorizar prévias da capa e das cartas separadamente.'))return;void run('publish',{p_binder,p_visibility:visibility,p_prices:$('sharePrices').checked,p_revision:getRevision()});};
