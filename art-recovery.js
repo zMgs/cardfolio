@@ -46,7 +46,12 @@ function missing(card){
 const relayHosts=new Set(['tcgplayer-cdn.tcgplayer.com','product-images.tcgplayer.com','images.apitcg.com','optcgapi.com','www.optcgapi.com','assets.tcgdex.net','images.ygoprodeck.com','cards.scryfall.io','world.digimoncard.com','digimoncard.io','images.digimoncard.io','api.lorcana-api.com','lorcana-api.com','cdn.lorcana-api.com','en.onepiece-cardgame.com','www.onepiece-cardgame.com','onepiece-cardgame.com','images.pokemontcg.io','cmsassets.rgpub.io','img.cardcorpus.com','img.mypcards.com','repositorio.sbrauble.com','cdn.swu-db.com']);
 function relayable(value){const v=clean(value),m=v.match(/^https:\/\/([a-z0-9.-]+)\/[A-Za-z0-9_./-]+\.(?:jpg|jpeg|png|webp|gif|avif)$/i);return !!m&&relayHosts.has(m[1]);}
 function productArt(card){const id=card?.myp?.tcgProductId;if(!Number.isSafeInteger(id)||id<=0||id>9999999999||card.language!=='Inglês'||card.originalArt||[card.imageSmall,card.imageLarge].some(v=>typeof v==='string'&&(/^(?:cf-image:|data:)/.test(v)||/\/storage\/v1\/object\/sign\//.test(v)))||/altered art|alternate art|oversize|jumbo|signature|staff|showcase|masterball|pokeball/i.test(card.myp?.printing||''))return [];return ['https://tcgplayer-cdn.tcgplayer.com/product/'+id+'_in_1000x1000.jpg','https://product-images.tcgplayer.com/fit-in/437x437/'+id+'.jpg'];}
-function display(card,small=false){const first=small?[card?.imageSmall,card?.imageLarge]:[card?.imageLarge,card?.imageSmall];return unique([...first,...first.flatMap(alternates),...missing(card),...productArt(card)]);}
+// A known wrong language must not outrank a matching art URL. Unknown/custom sources stay intact.
+function artLanguage(value){const v=clean(value);const d=dex.exec(v);if(d)return d[1].split('/')[0];if(/^https:\/\/img\.mypcards\.com\//.test(v)){const m=v.match(/_(en|pt|ja|jp|es|fr|de|it|ko|ru|zh|zhs|zht)(?:-[0-9]{9,12})?\.(?:jpg|jpeg|png|webp)$/);if(m)return m[1]==='jp'?'ja':m[1];}return '';}
+function languageOrder(card,urls){const lang=langCodes[card?.language];if(!lang||card?.originalArt||urls.some(v=>typeof v==='string'&&(/^(?:cf-image:|data:)/.test(v)||/\/storage\/v1\/object\/sign\//.test(v))))return urls;const rank=v=>artLanguage(v)===lang?0:artLanguage(v)?2:1;return urls.slice().sort((a,b)=>rank(a)-rank(b));}
+function orderedOriginals(card,small=false){return languageOrder(card,unique(small?[card?.imageSmall,card?.imageLarge]:[card?.imageLarge,card?.imageSmall]));}
+function preferLocalized(card){const i=identity(card),urls=orderedOriginals(card);return !!i&&urls.length>0&&urls.every(v=>artLanguage(v)&&artLanguage(v)!==i.lang);}
+function display(card,small=false){const first=orderedOriginals(card,small);return languageOrder(card,unique([...first,...first.flatMap(alternates),...missing(card),...productArt(card)]));}
 // Dynamic exact identity resolution. Never send names, user IDs, signed URLs or custom images.
 const langCodes={'Inglês':'en','Português':'pt','Japonês':'ja','Espanhol':'es','Francês':'fr','Alemão':'de','Italiano':'it','Coreano':'ko','Russo':'ru','Chinês simplificado':'zhs','Chinês tradicional':'zht'};
 const games={'Magic: The Gathering':'magic','Pokémon':'pokemon','Star Wars: Unlimited':'star-wars-unlimited','Riftbound':'riftbound','One Piece':'onepiece','Disney Lorcana':'lorcana'};
@@ -85,5 +90,5 @@ function lookup(i){
  if(lookups.size>=256)lookups.delete(lookups.keys().next().value);lookups.set(key,{promise,until:now+60000});pump();return promise;
 }
 function recover(card){return lookup(identity(card));}
-globalThis.CardfolioArt=Object.freeze({alternates,missing,productArt,relayable,display,identity,lookup,recover});
+globalThis.CardfolioArt=Object.freeze({alternates,missing,productArt,relayable,display,identity,lookup,recover,artLanguage,orderedOriginals,preferLocalized});
 })();

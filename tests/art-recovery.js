@@ -13,3 +13,14 @@ assert.equal(a.display({...card,imageLarge:myp('tef','164',162)})[0],myp('tef','
 console.log('PASS: exact-set candidates, same image variants, no private relay, strict identity and no collection mutation.');
 
 const brash='https://img.mypcards.com/img/1/2166/magic_dsc_0161/magic_dsc_0161_en.jpg';assert.equal(a.alternates(brash)[0],'https://tcgplayer-cdn.tcgplayer.com/product/578961_in_1000x1000.jpg');assert.deepEqual(a.alternates(brash.replace('_en.jpg','_pt.jpg')),[]);assert.deepEqual(a.alternates(brash.replaceAll('0161','0162')),[]);
+
+const monferno={name:'Monferno',game:'Pokémon',setCode:'STS',collectorNumber:'pokemon_sts_019/114',language:'Português',myp:{id:1,printing:'Normal'},imageSmall:myp('sts','019',114),imageLarge:myp('sts','019',114)};
+const pt='https://assets.tcgdex.net/pt/xy/xy11/19/high.webp';
+assert.equal(a.preferLocalized(monferno),true);
+assert.deepEqual(a.identity(monferno),{game:'pokemon',set:'sts',num:'019',lang:'pt',total:'114'});
+assert.equal(a.display({...monferno,imageSmall:pt})[0],pt);
+assert.equal(a.orderedOriginals({...monferno,imageSmall:pt})[0],pt);
+assert.equal(a.preferLocalized({...monferno,imageSmall:pt}),false);
+assert.equal(a.preferLocalized({...monferno,originalArt:{small:'',large:''}}),false);
+assert.equal(a.display({...monferno,imageSmall:pt,originalArt:{small:'',large:''}})[0],monferno.imageLarge);
+console.log('PASS: Monferno prefers Portuguese; explicit custom art stays untouched.');
